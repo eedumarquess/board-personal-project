@@ -1,0 +1,27 @@
+{
+  "name": "board-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:api": "cd ../api && go run github.com/air-verse/air@v1.67.7",
+    "dev:all": "concurrently --kill-others --names api,web -c yellow,cyan \"npm run dev:api\" \"npm run dev\"",
+    "build": "tsc --noEmit && vite build",
+    "lint": "oxlint",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "oxlint": "^1.98.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

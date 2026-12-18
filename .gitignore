@@ -1,0 +1,10 @@
+fotos/
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+node_modules/
+dist/
+bin/
+tmp/

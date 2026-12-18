@@ -1,0 +1,18 @@
+name: board
+
+services:
+  api:
+    build: ../api
+    environment:
+      BOARD_ADDR: ":8080"
+    restart: unless-stopped
+
+  web:
+    build: ../web
+    ports:
+      - "127.0.0.1:${BOARD_PORT:-8090}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api
+    restart: unless-stopped
