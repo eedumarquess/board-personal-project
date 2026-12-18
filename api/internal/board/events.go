@@ -1,0 +1,130 @@
+// Package board é o domínio do quadro: comandos viram eventos, e o projetor mantém as tabelas de leitura.
+package board
+
+import "encoding/json"
+
+// Tipos de evento. Um evento por gesto terminado (soltar o card, não cada pixel do arrasto).
+const (
+	CardCreated        = "CardCreated"
+	CardMoved          = "CardMoved"
+	CardResized        = "CardResized"
+	CardRaised         = "CardRaised"
+	CardRenamed        = "CardRenamed"
+	CardRecolored      = "CardRecolored"
+	CardPinned         = "CardPinned"
+	CardContentChanged = "CardContentChanged"
+	CardRemoved        = "CardRemoved"
+	CardRestored       = "CardRestored"
+
+	BoardLocked = "BoardLocked"
+
+	TaskCreated     = "TaskCreated"
+	TaskCompleted   = "TaskCompleted"
+	TaskReopened    = "TaskReopened"
+	TaskDiscarded   = "TaskDiscarded"
+	TaskRestored    = "TaskRestored"
+	DeadlineChanged = "DeadlineChanged"
+
+	HabitLogged   = "HabitLogged"
+	HabitUnlogged = "HabitUnlogged"
+
+	StudyItemChecked   = "StudyItemChecked"
+	StudyItemUnchecked = "StudyItemUnchecked"
+
+	FocusCompleted = "FocusCompleted"
+)
+
+// XP de cada conquista. Desfazer tira o mesmo tanto.
+const (
+	XPTask  = 10
+	XPStudy = 25
+	XPHabit = 20
+	XPFocus = 30
+	XPLevel = 100
+)
+
+// Streams.
+const (
+	boardStream = "board"
+	focusStream = "focus"
+)
+
+func cardStream(id string) string    { return "card:" + id }
+func taskStream(id string) string    { return "task:" + id }
+func habitStream(name string) string { return "habit:" + name }
+func studyStream(week string) string { return "study:" + week }
+
+// Payloads.
+
+type cardCreated struct {
+	Type    string          `json:"type"`
+	X       int             `json:"x"`
+	Y       int             `json:"y"`
+	W       int             `json:"w"`
+	H       int             `json:"h"`
+	Z       int             `json:"z"`
+	R       float64         `json:"r"`
+	Color   string          `json:"color"`
+	Title   string          `json:"title"`
+	Content json.RawMessage `json:"content"`
+}
+
+type cardMoved struct {
+	X int     `json:"x"`
+	Y int     `json:"y"`
+	Z int     `json:"z"`
+	R float64 `json:"r"`
+}
+
+type cardResized struct {
+	W int `json:"w"`
+	H int `json:"h"`
+}
+
+type cardRaised struct {
+	Z int `json:"z"`
+}
+
+type cardRenamed struct {
+	Title string `json:"title"`
+}
+
+type cardRecolored struct {
+	Color string `json:"color"`
+}
+
+type cardPinned struct {
+	Pinned bool `json:"pinned"`
+}
+
+type cardContentChanged struct {
+	Content json.RawMessage `json:"content"`
+}
+
+type boardLocked struct {
+	Locked bool `json:"locked"`
+}
+
+type taskCreated struct {
+	Title string `json:"title"`
+	Due   string `json:"due,omitempty"`
+}
+
+type deadlineChanged struct {
+	Due string `json:"due"`
+}
+
+type habitDay struct {
+	Day string `json:"day"`
+}
+
+type studyItem struct {
+	Day  string `json:"day"`
+	Item string `json:"item"`
+}
+
+type focusCompleted struct {
+	Minutes int `json:"minutes"`
+}
+
+type empty struct{}
