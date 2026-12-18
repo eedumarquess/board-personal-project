@@ -1,12 +1,66 @@
-export type ApiStatus = "ok" | "fora";
+import type { BoardState, Card, NewCard, Task } from "./types";
 
-export async function checkHealth(fetcher: typeof fetch = fetch): Promise<ApiStatus> {
-  try {
-    const res = await fetcher("/api/health");
-    if (!res.ok) return "fora";
-    const body = (await res.json()) as { status?: string };
-    return body.status === "ok" ? "ok" : "fora";
-  } catch {
-    return "fora";
+/** Erro devolvido pela API: `atual` vem nos conflitos (409) com a versão que está no servidor. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly atual?: unknown;
+
+  constructor(status: number, message: string, atual?: unknown) {
+    super(message);
+    this.status = status;
+    this.atual = atual;
   }
 }
+
+export type CardAction = "mover" | "redimensionar" | "elevar" | "renomear" | "cor" | "fixar" | "conteudo" | "restaurar" | "apagar";
+export type TaskAction = "concluir" | "reabrir" | "descartar" | "restaurar" | "prazo";
+
+export function makeApi(fetcher: typeof fetch = (...a) => fetch(...a)) {
+  async function call<T>(method: "GET" | "POST", path: string, body?: unknown, key?: string): Promise<T> {
+    const headers: Record<string, string> = {};
+    // a API recusa POST sem JSON (proteção contra formulários de outros sites)
+    if (method === "POST") headers["Content-Type"] = "application/json";
+    if (key) headers["Idempotency-Key"] = key;
+    let res: Response;
+    try {
+      res = await fetcher(path, { method, headers, body: method === "POST" ? JSON.stringify(body ?? {}) : undefined });
+    } catch {
+      throw new ApiError(0, "Sem conexão com a API.");
+    }
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    let data: unknown;
+    try {
+      data = text ? JSON.parse(text) : undefined;
+    } catch {
+      data = undefined;
+    }
+    if (!res.ok) {
+      const d = (data ?? {}) as { erro?: string; atual?: unknown };
+      throw new ApiError(res.status, d.erro || `Erro ${res.status}`, d.atual);
+    }
+    return data as T;
+  }
+
+  const key = () => crypto.randomUUID();
+
+  return {
+    state: () => call<BoardState>("GET", "/api/estado"),
+    createCard: (c: NewCard) => call<Card>("POST", "/api/cards", c, key()),
+    card: (id: string, acao: CardAction, body: Record<string, unknown>) =>
+      call<Card | undefined>("POST", `/api/cards/${encodeURIComponent(id)}/${acao}`, body),
+    lock: (locked: boolean) => call<void>("POST", "/api/quadro/travar", { locked }),
+    createTask: (title: string, due?: string) => call<Task>("POST", "/api/tarefas", { title, due: due ?? "" }, key()),
+    task: (id: string, acao: TaskAction, version: number, due?: string) =>
+      call<Task>("POST", `/api/tarefas/${encodeURIComponent(id)}/${acao}`, { version, due: due ?? "" }),
+    habit: (name: string, day: string, logged: boolean) =>
+      call<void>("POST", `/api/habitos/${encodeURIComponent(name)}`, { day, logged }),
+    study: (week: string, day: string, item: string, checked: boolean) =>
+      call<void>("POST", "/api/estudo", { week, day, item, checked }),
+    focus: (minutes: number) => call<void>("POST", "/api/foco", { minutes }),
+  };
+}
+
+export type Api = ReturnType<typeof makeApi>;
+
+export const photoUrl = (name: string) => `/api/fotos/${encodeURIComponent(name)}`;

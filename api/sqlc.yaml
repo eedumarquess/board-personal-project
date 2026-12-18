@@ -1,0 +1,14 @@
+# Gera internal/views/*.go a partir das migrações e de query.sql.
+# Rodar dentro de api/:  sqlc generate   (binário em https://github.com/sqlc-dev/sqlc/releases)
+version: "2"
+sql:
+  - engine: sqlite
+    schema:
+      - internal/events/schema.sql
+      - internal/views/migrations
+    queries: internal/views/query.sql
+    gen:
+      go:
+        package: views
+        out: internal/views
+        emit_empty_slices: true

@@ -1,0 +1,276 @@
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { BODIES } from "./Bodies";
+import { Cats } from "./Cats";
+import { type CatConfig, fitCamera, MIN_H, MIN_W, restTilt, titleOf, toWorld, validCamera, zoomAt } from "./logic";
+import { corkTexture } from "./pixels";
+import type { BoardState, Camera, Card } from "./types";
+import type { BoardActions, Spark } from "./useBoard";
+
+const CAM_KEY = "board-cam";
+
+export interface BoardHandle {
+  /** Centro da tela em coordenadas do mural. */
+  center(): { x: number; y: number };
+  width(): number;
+  fit(): void;
+  zoom(factor: number): void;
+}
+
+interface Props {
+  state: BoardState;
+  actions: BoardActions;
+  popId: string | null;
+  sparks: Spark[];
+  cats: CatConfig[] | null;
+  calm: boolean;
+  onCardMenu(id: string, anchor: DOMRect): void;
+  onBackground(): void;
+  handle: Ref<BoardHandle>;
+}
+
+type Drag =
+  | { kind: "pan"; sx: number; sy: number }
+  | { kind: "pinch"; d: number }
+  | { kind: "move" | "size"; card: Card; el: HTMLElement; px: number; py: number; last: number; tilt: number; moved: boolean; x: number; y: number; w: number; h: number };
+
+function loadCamera(): Camera | null {
+  try {
+    const c: unknown = JSON.parse(localStorage.getItem(CAM_KEY) ?? "null");
+    return validCamera(c) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, onBackground, handle }: Props) {
+  const view = useRef<HTMLElement>(null);
+  const world = useRef<HTMLDivElement>(null);
+  const cam = useRef<Camera>(loadCamera() ?? { x: 0, y: 0, z: 1 });
+  const placed = useRef(loadCamera() !== null);
+  const drag = useRef<Drag | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const stateRef = useRef(state);
+  const [tip, setTip] = useState(true);
+  const cork = useMemo(corkTexture, []);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  const apply = useCallback((c: Camera) => {
+    cam.current = c;
+    if (world.current) world.current.style.transform = `translate(${c.x}px,${c.y}px) scale(${c.z})`;
+    if (view.current) {
+      view.current.style.backgroundSize = `${256 * c.z}px`;
+      view.current.style.backgroundPosition = `${c.x}px ${c.y}px`;
+    }
+    try {
+      localStorage.setItem(CAM_KEY, JSON.stringify(c));
+    } catch {
+      /* sem localStorage: a câmera só não fica salva */
+    }
+  }, []);
+
+  const size = () => ({ w: view.current?.clientWidth ?? 1000, h: view.current?.clientHeight ?? 700 });
+  const fit = useCallback(
+    (min?: number) => {
+      const { w, h } = size();
+      apply(fitCamera(stateRef.current.cards, w, h, min));
+    },
+    [apply],
+  );
+  const zoomBy = useCallback(
+    (f: number, px?: number, py?: number) => {
+      const { w, h } = size();
+      apply(zoomAt(cam.current, f, px ?? w / 2, py ?? h / 2));
+    },
+    [apply],
+  );
+
+  useImperativeHandle(handle, () => ({
+    center: () => {
+      const { w, h } = size();
+      return toWorld(cam.current, w / 2, h / 2);
+    },
+    width: () => size().w,
+    fit: () => fit(),
+    zoom: (f) => zoomBy(f),
+  }));
+
+  // primeira vez: enquadra o quadro inteiro
+  useEffect(() => {
+    if (placed.current) return apply(cam.current);
+    placed.current = true;
+    if (size().w < 700) apply({ x: 0, y: 40, z: 0.8 });
+    else fit(0.4);
+  }, [apply, fit]);
+
+  // roda do mouse/trackpad: zoom no cursor, exceto rolando a lista de um card
+  useEffect(() => {
+    const el = view.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      const b = (e.target as HTMLElement).closest(".body, textarea");
+      if (b && b.scrollHeight > b.clientHeight + 1 && !e.ctrlKey) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      zoomBy(Math.exp(-e.deltaY * 0.0012), e.clientX - r.left, e.clientY - r.top);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomBy]);
+
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = view.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+
+  const onPointerDown = (e: PointerEvent<HTMLElement>) => {
+    const t = e.target as HTMLElement;
+    if (t.closest("#zoom, .cat")) return;
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const cardEl = t.closest<HTMLElement>(".card");
+    if (cardEl) {
+      const card = stateRef.current.cards.find((c) => c.id === cardEl.dataset.id);
+      if (!card) return;
+      actions.raise(card.id);
+      const grip = !!t.closest(".grip");
+      const head = !!t.closest(".head") && !t.closest("button");
+      if ((!grip && !head) || card.pinned || stateRef.current.locked) return; // clique normal no conteúdo
+      const p = local(e);
+      const w = toWorld(cam.current, p.x, p.y);
+      drag.current = { kind: grip ? "size" : "move", card, el: cardEl, px: w.x, py: w.y, last: w.x, tilt: 0, moved: false, x: card.x, y: card.y, w: card.w, h: card.h };
+      if (!grip) cardEl.classList.add("drag");
+    } else if (pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      drag.current = { kind: "pinch", d: Math.hypot(a.x - b.x, a.y - b.y) };
+    } else {
+      drag.current = { kind: "pan", sx: e.clientX - cam.current.x, sy: e.clientY - cam.current.y };
+      view.current?.classList.add("panning");
+      onBackground();
+    }
+    e.preventDefault();
+    if (document.activeElement instanceof HTMLElement && document.activeElement !== document.body) document.activeElement.blur();
+    view.current?.setPointerCapture(e.pointerId);
+  };
+
+  const onPointerMove = (e: PointerEvent<HTMLElement>) => {
+    if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const d = drag.current;
+    if (!d) return;
+    if (d.kind === "pan") return apply({ ...cam.current, x: e.clientX - d.sx, y: e.clientY - d.sy });
+    if (d.kind === "pinch") {
+      if (pointers.current.size < 2) return;
+      const [a, b] = [...pointers.current.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const mid = local({ clientX: (a.x + b.x) / 2, clientY: (a.y + b.y) / 2 });
+      zoomBy(dist / d.d, mid.x, mid.y);
+      d.d = dist;
+      return;
+    }
+    const p = local(e);
+    const w = toWorld(cam.current, p.x, p.y);
+    d.moved = true;
+    setTip(false);
+    if (d.kind === "move") {
+      d.x = Math.round(d.card.x + w.x - d.px);
+      d.y = Math.round(d.card.y + w.y - d.py);
+      d.el.style.left = `${d.x}px`;
+      d.el.style.top = `${d.y}px`;
+      d.tilt = Math.max(-9, Math.min(9, d.tilt * 0.8 + (w.x - d.last) * 0.5));
+      d.last = w.x;
+      if (!calm) d.el.style.setProperty("--tilt", `${d.tilt}deg`);
+    } else {
+      d.w = Math.max(MIN_W, Math.round(d.card.w + w.x - d.px));
+      d.h = Math.max(MIN_H, Math.round(d.card.h + w.y - d.py));
+      d.el.style.width = `${d.w}px`;
+      d.el.style.height = `${d.h}px`;
+    }
+  };
+
+  const endDrag = (e: PointerEvent<HTMLElement>) => {
+    pointers.current.delete(e.pointerId);
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    view.current?.classList.remove("panning");
+    if (d.kind === "pan" || d.kind === "pinch") return;
+    d.el.classList.remove("drag");
+    d.el.style.removeProperty("--tilt");
+    if (!d.moved) return;
+    const c = d.card;
+    if (d.kind === "move") void actions.setGeometry(c.id, { x: d.x, y: d.y, r: restTilt(Math.random()) }, { x: c.x, y: c.y, r: c.r });
+    else void actions.setGeometry(c.id, { w: d.w, h: d.h }, { w: c.w, h: c.h });
+  };
+
+  const onHeadKey = (c: Card) => (e: KeyboardEvent<HTMLElement>) => {
+    const step = ({ ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] } as Record<string, number[]>)[e.key];
+    if (!step || e.target !== e.currentTarget || c.pinned || state.locked) return;
+    e.preventDefault();
+    void actions.setGeometry(c.id, { x: c.x + step[0], y: c.y + step[1], r: c.r }, { x: c.x, y: c.y, r: c.r });
+  };
+
+  return (
+    <main
+      id="view"
+      ref={view}
+      style={{ backgroundImage: cork }}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+    >
+      <div id="world" ref={world}>
+        {state.cards.map((c) => {
+          const Body = BODIES[c.type];
+          const fixed = c.pinned || state.locked;
+          const style = { left: c.x, top: c.y, width: c.w, height: c.h, zIndex: c.z, "--c": c.color, "--r": `${c.r}deg` } as CSSProperties;
+          return (
+            <section key={c.id} data-id={c.id} className={`card t-${c.type} ${fixed ? "fixed" : ""} ${popId === c.id && !calm ? "pop" : ""}`} style={style}>
+              <i className="pin" />
+              <div className="head" tabIndex={0} aria-label={`${c.title}: use as setas para mover`} onKeyDown={onHeadKey(c)}>
+                <h2>{titleOf(c)}</h2>
+                <button aria-label="Opções do card" onClick={(e) => onCardMenu(c.id, e.currentTarget.getBoundingClientRect())}>
+                  ⋯
+                </button>
+              </div>
+              <div className="body">
+                <Body card={c} state={state} actions={actions} />
+              </div>
+              <i className="grip" />
+            </section>
+          );
+        })}
+        {cats && <Cats cats={cats} state={state} zoom={() => cam.current.z} calm={calm} />}
+        {!calm &&
+          sparks.flatMap((s) =>
+            Array.from({ length: 14 }, (_, i) => (
+              <i
+                key={`${s.id}-${i}`}
+                className="spark"
+                style={
+                  {
+                    left: s.x,
+                    top: s.y,
+                    background: ["#ffd166", "#7bd389", "#e84855", "#fff"][i % 4],
+                    "--dx": `${Math.cos((i / 14) * 6.28) * 60}px`,
+                    "--dy": `${Math.sin((i / 14) * 6.28) * 60}px`,
+                  } as CSSProperties
+                }
+              />
+            )),
+          )}
+      </div>
+      {tip && <div id="tip">Segure o topo de um card para mover. Arraste o fundo para andar pelo mural.</div>}
+      <div id="zoom">
+        <button onClick={() => zoomBy(0.8)} aria-label="Afastar">
+          −
+        </button>
+        <button onClick={() => fit()}>Ver tudo</button>
+        <button onClick={() => zoomBy(1.25)} aria-label="Aproximar">
+          +
+        </button>
+      </div>
+    </main>
+  );
+}

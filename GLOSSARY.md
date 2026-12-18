@@ -1,7 +1,8 @@
 # Glossário
 
 - **Tarefa:** algo a fazer, sem data. Estados: aberta, feita, descartada. No quadro aparece como *missão*.
-- **Pendência:** tarefa com prazo. Ganha destaque quando o prazo chega perto ou passa.
+- **Pendência:** tarefa com prazo. Ganha destaque quando o prazo chega perto ou passa. No quadro aparece no card *Prazos*.
+- **Foco:** bloco cronometrado (15, 25 ou 50 min); terminar um vale EXP.
 - **Hábito:** algo diário (inglês, estudo, academia), com um registro por dia.
 - **Sequência:** dias seguidos em que um hábito foi registrado.
 - **Dia de estudo:** o que a `semana-NN.md` pede num dia (objetivo, entregáveis, leitura, inglês).

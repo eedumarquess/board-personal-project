@@ -1,37 +1,186 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/eedumarquess/board-personal-project/internal/board"
+	"github.com/eedumarquess/board-personal-project/internal/events"
+	"github.com/eedumarquess/board-personal-project/internal/photos"
+	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
-func TestRoutes(t *testing.T) {
-	tests := []struct {
-		name       string
-		method     string
-		path       string
-		wantStatus int
-		wantBody   string
-	}{
-		{"health responde ok", http.MethodGet, "/api/health", http.StatusOK, `{"status":"ok"}`},
-		{"health só aceita GET", http.MethodPost, "/api/health", http.StatusMethodNotAllowed, ""},
-		{"rota desconhecida", http.MethodGet, "/api/nada", http.StatusNotFound, ""},
+func servidor(t *testing.T) (http.Handler, string) {
+	t.Helper()
+	store, err := events.Open(t.Context(), filepath.Join(t.TempDir(), "b.db"), board.Project)
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { store.Close() })
+	if err := views.Migrate(t.Context(), store.DB()); err != nil {
+		t.Fatal(err)
+	}
+	fotos := t.TempDir()
+	if err := os.WriteFile(filepath.Join(fotos, "gato.webp"), []byte("RIFFwebp"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	svc := board.New(store, board.Options{Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) }})
+	return New(svc, photos.Dir(fotos)), fotos
+}
 
-	handler := New()
+type resposta struct {
+	*httptest.ResponseRecorder
+}
+
+func (r resposta) json(t *testing.T, into any) {
+	t.Helper()
+	if err := json.Unmarshal(r.Body.Bytes(), into); err != nil {
+		t.Fatalf("corpo %q: %v", r.Body.String(), err)
+	}
+}
+
+func pedir(h http.Handler, method, path, body string, headers ...string) resposta {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return resposta{rec}
+}
+
+func TestRotasBasicas(t *testing.T) {
+	h, _ := servidor(t)
+	tests := []struct {
+		name, method, path, body string
+		want                     int
+	}{
+		{"health", http.MethodGet, "/api/health", "", http.StatusOK},
+		{"health só GET", http.MethodPost, "/api/health", "", http.StatusMethodNotAllowed},
+		{"rota desconhecida", http.MethodGet, "/api/nada", "", http.StatusNotFound},
+		{"estado", http.MethodGet, "/api/estado", "", http.StatusOK},
+		{"ação de card desconhecida", http.MethodPost, "/api/cards/x/voar", "{}", http.StatusNotFound},
+		{"card que não existe", http.MethodPost, "/api/cards/x/mover", `{"version":1,"x":1,"y":1}`, http.StatusNotFound},
+		{"JSON quebrado", http.MethodPost, "/api/tarefas", `{"title":`, http.StatusBadRequest},
+		{"campo desconhecido", http.MethodPost, "/api/tarefas", `{"titulo":"x"}`, http.StatusBadRequest},
+		{"tarefa sem título", http.MethodPost, "/api/tarefas", `{"title":""}`, http.StatusBadRequest},
+		{"foto que não existe", http.MethodGet, "/api/fotos/nada.webp", "", http.StatusNotFound},
+		{"foto fora da pasta", http.MethodGet, "/api/fotos/..%2Fb.db", "", http.StatusNotFound},
+	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := httptest.NewRecorder()
-			handler.ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
-
-			if rec.Code != tt.wantStatus {
-				t.Fatalf("status = %d, quero %d", rec.Code, tt.wantStatus)
-			}
-			if tt.wantBody != "" && strings.TrimSpace(rec.Body.String()) != tt.wantBody {
-				t.Errorf("corpo = %q, quero %q", rec.Body.String(), tt.wantBody)
+			if got := pedir(h, tt.method, tt.path, tt.body).Code; got != tt.want {
+				t.Errorf("status = %d, quero %d", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestSoAceitaJSON(t *testing.T) {
+	h, _ := servidor(t)
+	// formulário de outro site (CSRF) chega como text/plain ou form: recusado
+	r := pedir(h, http.MethodPost, "/api/tarefas", `{"title":"x"}`, "Content-Type", "text/plain")
+	if r.Code != http.StatusUnsupportedMediaType {
+		t.Errorf("status = %d, quero 415", r.Code)
+	}
+}
+
+func TestFluxoDoCard(t *testing.T) {
+	h, _ := servidor(t)
+	r := pedir(h, http.MethodPost, "/api/cards", `{"type":"nota","x":10,"y":20}`)
+	if r.Code != http.StatusCreated {
+		t.Fatalf("criar: %d %s", r.Code, r.Body)
+	}
+	var c board.Card
+	r.json(t, &c)
+
+	r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/mover", `{"version":1,"x":50,"y":60,"z":2}`)
+	if r.Code != http.StatusOK {
+		t.Fatalf("mover: %d %s", r.Code, r.Body)
+	}
+
+	// outra aba ainda com a versão 1: conflito, com o card atual para a tela se acertar
+	r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/redimensionar", `{"version":1,"w":300,"h":300}`)
+	if r.Code != http.StatusConflict {
+		t.Fatalf("conflito: %d %s", r.Code, r.Body)
+	}
+	var conflito struct {
+		Erro  string     `json:"erro"`
+		Atual board.Card `json:"atual"`
+	}
+	r.json(t, &conflito)
+	if conflito.Atual.Version != 2 || conflito.Atual.X != 50 {
+		t.Errorf("atual: %+v", conflito.Atual)
+	}
+
+	if r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/apagar", `{"version":2}`); r.Code != http.StatusNoContent {
+		t.Fatalf("apagar: %d %s", r.Code, r.Body)
+	}
+	if r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/restaurar", `{"version":3}`); r.Code != http.StatusOK {
+		t.Fatalf("restaurar: %d %s", r.Code, r.Body)
+	}
+}
+
+func TestTarefaComIdempotencia(t *testing.T) {
+	h, _ := servidor(t)
+	var a, b board.Task
+	pedir(h, http.MethodPost, "/api/tarefas", `{"title":"Pagar boleto","due":"2026-12-20"}`, "Idempotency-Key", "k1").json(t, &a)
+	pedir(h, http.MethodPost, "/api/tarefas", `{"title":"Pagar boleto","due":"2026-12-20"}`, "Idempotency-Key", "k1").json(t, &b)
+	if a.ID == "" || a.ID != b.ID {
+		t.Fatalf("reenvio duplicou: %q %q", a.ID, b.ID)
+	}
+	if r := pedir(h, http.MethodPost, "/api/tarefas", `{"title":"Outra"}`, "Idempotency-Key", "k1"); r.Code != http.StatusUnprocessableEntity {
+		t.Errorf("chave reusada: %d", r.Code)
+	}
+	if r := pedir(h, http.MethodPost, "/api/tarefas/"+a.ID+"/concluir", `{"version":1}`); r.Code != http.StatusOK {
+		t.Fatalf("concluir: %d %s", r.Code, r.Body)
+	}
+	if r := pedir(h, http.MethodPost, "/api/tarefas/"+a.ID+"/concluir", `{"version":2}`); r.Code != http.StatusConflict {
+		t.Errorf("concluir de novo: %d", r.Code)
+	}
+
+	var st board.State
+	pedir(h, http.MethodGet, "/api/estado", "").json(t, &st)
+	if st.XP != board.XPTask || len(st.Tasks) != 1 || st.Tasks[0].Status != "feita" {
+		t.Errorf("estado: xp=%d tarefas=%+v", st.XP, st.Tasks)
+	}
+}
+
+func TestHabitoFocoEstudoTrava(t *testing.T) {
+	h, _ := servidor(t)
+	for path, body := range map[string]string{
+		"/api/habitos/ingles": `{"logged":true}`,
+		"/api/foco":           `{"minutes":25}`,
+		"/api/quadro/travar":  `{"locked":true}`,
+		"/api/estudo":         `{"week":"semana-01","day":"2026-12-18","item":"README","checked":true}`,
+	} {
+		if r := pedir(h, http.MethodPost, path, body); r.Code != http.StatusNoContent {
+			t.Errorf("%s: %d %s", path, r.Code, r.Body)
+		}
+	}
+	var st board.State
+	pedir(h, http.MethodGet, "/api/estado", "").json(t, &st)
+	if !st.English.DoneToday || !st.Locked || st.XP != board.XPHabit+board.XPFocus+board.XPStudy {
+		t.Errorf("estado: %+v", st)
+	}
+	if r := pedir(h, http.MethodPost, "/api/foco", `{"minutes":0}`); r.Code != http.StatusBadRequest {
+		t.Errorf("foco inválido: %d", r.Code)
+	}
+}
+
+func TestFoto(t *testing.T) {
+	h, _ := servidor(t)
+	r := pedir(h, http.MethodGet, "/api/fotos/gato.webp", "")
+	if r.Code != http.StatusOK || r.Body.String() != "RIFFwebp" || !strings.Contains(r.Header().Get("Cache-Control"), "private") {
+		t.Errorf("foto: %d %q %v", r.Code, r.Body, r.Header())
 	}
 }

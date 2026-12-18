@@ -48,6 +48,21 @@ func (s *Store) Close() error {
 	return s.db.Close()
 }
 
+// DB expõe o banco para as consultas das projeções (só leitura; gravar é sempre via Append).
+func (s *Store) DB() *sql.DB {
+	return s.db
+}
+
+// Version devolve a versão atual de um stream (0 se ele ainda não existe).
+func (s *Store) Version(ctx context.Context, stream string) (int, error) {
+	var v int
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT COALESCE(MAX(version), 0) FROM events WHERE stream = ?`, stream).Scan(&v); err != nil {
+		return 0, fmt.Errorf("ler versão de %s: %w", stream, err)
+	}
+	return v, nil
+}
+
 // Append grava um evento no fim do stream. expectedVersion é a versão que quem
 // chama leu por último (0 para um stream novo).
 //

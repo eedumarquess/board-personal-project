@@ -1,42 +1,83 @@
 # board
 
-Quadro pessoal (tarefas, pendências, estudo, hábitos) em formato de mural livre, com o Claude Code e o Hermes como agentes.
+Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de cortiça em pixel art, feito para ser usado junto com agentes (Claude Code e Hermes).
 
-**Estado:** fase 1, só o esqueleto (API com `/api/health` e uma tela que a consulta).
+**Estado:** fase 1 (MVP local). O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 8 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O servidor MCP para os agentes é a fase 3.
 
-- Plano e fases: `../../06-pessoal/board/plano.md`
-- Visual aprovado (referência para o front): `../../06-pessoal/board/mockup/index.html`
 - Decisões: `docs/adr/`
 - Vocabulário: `GLOSSARY.md`
 
+## Como funciona
+
+- **API (Go, `api/`):** cada mudança vira um evento numa tabela só de acréscimo (`internal/events`). As tabelas de leitura (`internal/views`, geradas com sqlc) são atualizadas na mesma transação. Toda escrita leva a versão que o cliente viu: se outra aba mudou antes, a resposta é `409` com o estado atual. Criações aceitam o cabeçalho `Idempotency-Key`, então um reenvio não duplica nada.
+- **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom) fica no aparelho, em `localStorage`.
+- **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro) e Agentes (atividade recente).
+- **EXP:** tarefa concluída +10, inglês +20, entregável de estudo +25, foco +30. A cada 100, um nível.
+
+### API
+
+| Rota | O que faz |
+|---|---|
+| `GET /api/estado` | tudo que a tela precisa (cards, tarefas, hábito, estudo do dia, atividade, fotos, EXP) |
+| `POST /api/cards` | cria card |
+| `POST /api/cards/{id}/{acao}` | `mover`, `redimensionar`, `elevar`, `renomear`, `cor`, `fixar`, `conteudo`, `apagar`, `restaurar` |
+| `POST /api/quadro/travar` | trava ou destrava todos os cards |
+| `POST /api/tarefas` | cria tarefa (com `due` vira prazo) |
+| `POST /api/tarefas/{id}/{acao}` | `concluir`, `reabrir`, `descartar`, `restaurar`, `prazo` |
+| `POST /api/habitos/{nome}` | registra ou tira um dia do hábito |
+| `POST /api/estudo` | marca ou desmarca um entregável do dia de estudo |
+| `POST /api/foco` | registra um foco terminado |
+| `GET /api/fotos/{nome}` | serve uma foto da pasta de fotos |
+
+Todo `POST` exige `Content-Type: application/json` (um formulário de outro site não consegue mandar isso sem permissão).
+
+## Configuração
+
+Só por variável de ambiente.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `BOARD_ADDR` | `127.0.0.1:8080` | onde a API escuta |
+| `BOARD_DB` | `board.db` | arquivo SQLite |
+| `BOARD_FOTOS_DIR` | `../fotos` | pasta das fotos da polaroid (só leitura) |
+| `BOARD_ESTUDO_DIR` | vazio | pasta do plano de estudo, com `semanas/semana-NN.md`; vazio desliga o card |
+| `BOARD_TZ` | `America/Sao_Paulo` | fuso de "hoje" |
+| `VITE_NOME` | vazio | nome na saudação (build do front) |
+| `VITE_GATOS` | dois gatos padrão | `Nome:#cor,Nome:#cor` (build do front) |
+
+**Fotos e dados pessoais nunca entram no git.** A pasta `fotos/` está no `.gitignore` e é montada como volume. O formato do plano de estudo está em `deploy/estudo-exemplo/`.
+
 ## Pré-requisitos
 
-Go 1.27, Node 22 e Docker Engine com Compose (neste PC, dentro do Ubuntu no WSL).
+Go 1.27, Node 22 e Docker Engine com Compose.
 
 ## No dia a dia (sem Docker)
 
-Na raiz do repo, num terminal só:
+Na raiz do repo:
 
 ```powershell
+npm --prefix web install   # só na primeira vez
+$env:BOARD_ESTUDO_DIR = "C:\caminho\do\plano"   # opcional
 npm run dev
 ```
 
-Abra http://localhost:5173. Salvou um arquivo, muda sozinho: o Vite atualiza a tela e o `air` recompila e reinicia a API. `Ctrl+C` encerra os dois. Na primeira vez, rode antes `npm --prefix web install`.
+Abra http://localhost:5173. O Vite atualiza a tela e o `air` recompila e reinicia a API quando um `.go` ou `.sql` muda. `Ctrl+C` encerra os dois. O banco fica em `api/board.db`.
 
-O Docker só serve para conferir o resultado como ele vai rodar na VPS.
+Mudou `api/internal/views/query.sql` ou uma migração? Regenere o código com [sqlc](https://sqlc.dev) 1.31 dentro de `api/`: `sqlc generate`.
 
 ## Tudo em containers
 
 ```powershell
+Copy-Item deploy\.env.example deploy\.env   # e ajuste
 wsl -d Ubuntu --cd "$PWD\deploy" -- docker compose up --build
 ```
 
-Abra http://localhost:8090. Deixe o terminal aberto: sem um processo ligado a ele, o WSL desliga o Ubuntu e os containers param junto. `Ctrl+C` encerra.
+Abra http://localhost:8090. O banco fica no volume `board-data`. Deixe o terminal aberto: sem um processo ligado a ele, o WSL desliga o Ubuntu e os containers param junto.
 
 ## Testes
 
 ```powershell
-cd api; go test ./...
+cd api; go vet ./...; go test ./...
 ```
 
 ```powershell

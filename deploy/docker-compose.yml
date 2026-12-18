@@ -1,14 +1,27 @@
 name: board
 
+# Configuração no deploy/.env (copie de .env.example). Nada pessoal fica neste arquivo.
 services:
   api:
     build: ../api
     environment:
       BOARD_ADDR: ":8080"
+      BOARD_DB: /data/board.db
+      BOARD_FOTOS_DIR: /fotos
+      BOARD_ESTUDO_DIR: /estudo
+      BOARD_TZ: ${BOARD_TZ:-America/Sao_Paulo}
+    volumes:
+      - board-data:/data
+      - ${BOARD_FOTOS:-../fotos}:/fotos:ro
+      - ${BOARD_ESTUDO:-./estudo-exemplo}:/estudo:ro
     restart: unless-stopped
 
   web:
-    build: ../web
+    build:
+      context: ../web
+      args:
+        VITE_NOME: ${BOARD_NOME:-}
+        VITE_GATOS: ${BOARD_GATOS:-}
     ports:
       - "127.0.0.1:${BOARD_PORT:-8090}:80"
     volumes:
@@ -16,3 +29,6 @@ services:
     depends_on:
       - api
     restart: unless-stopped
+
+volumes:
+  board-data:

@@ -1,0 +1,91 @@
+-- Consultas das projecoes (sqlc). Sem acentos aqui: o sqlc conta posicoes em bytes.
+-- name: InsertCard :exec
+INSERT INTO cards (id, type, x, y, w, h, z, r, color, title, pinned, content, version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: MoveCard :exec
+UPDATE cards SET x = ?, y = ?, z = ?, r = ?, version = ? WHERE id = ?;
+
+-- name: ResizeCard :exec
+UPDATE cards SET w = ?, h = ?, version = ? WHERE id = ?;
+
+-- name: RaiseCard :exec
+UPDATE cards SET z = ?, version = ? WHERE id = ?;
+
+-- name: RenameCard :exec
+UPDATE cards SET title = ?, version = ? WHERE id = ?;
+
+-- name: RecolorCard :exec
+UPDATE cards SET color = ?, version = ? WHERE id = ?;
+
+-- name: PinCard :exec
+UPDATE cards SET pinned = ?, version = ? WHERE id = ?;
+
+-- name: SetCardContent :exec
+UPDATE cards SET content = ?, version = ? WHERE id = ?;
+
+-- name: SetCardRemoved :exec
+UPDATE cards SET removed = ?, version = ? WHERE id = ?;
+
+-- name: GetCard :one
+SELECT * FROM cards WHERE id = ?;
+
+-- name: ListCards :many
+SELECT * FROM cards WHERE removed = 0 ORDER BY z;
+
+-- name: CountCards :one
+SELECT count(*) FROM cards;
+
+-- name: MaxZ :one
+SELECT CAST(COALESCE(MAX(z), 0) AS INTEGER) FROM cards WHERE removed = 0;
+
+-- name: InsertTask :exec
+INSERT INTO tasks (id, title, due, status, created_at, version) VALUES (?, ?, ?, 'aberta', ?, ?);
+
+-- name: SetTaskStatus :exec
+UPDATE tasks SET status = ?, done_at = ?, version = ? WHERE id = ?;
+
+-- name: SetTaskDue :exec
+UPDATE tasks SET due = ?, version = ? WHERE id = ?;
+
+-- name: GetTask :one
+SELECT * FROM tasks WHERE id = ?;
+
+-- name: ListVisibleTasks :many
+SELECT * FROM tasks
+WHERE status = 'aberta' OR (status = 'feita' AND done_at >= ?)
+ORDER BY COALESCE(due, '9999-12-31'), created_at;
+
+-- name: AddHabitDay :exec
+INSERT INTO habit_days (habit, day) VALUES (?, ?) ON CONFLICT DO NOTHING;
+
+-- name: RemoveHabitDay :exec
+DELETE FROM habit_days WHERE habit = ? AND day = ?;
+
+-- name: ListHabitDays :many
+SELECT day FROM habit_days WHERE habit = ? AND day >= ? ORDER BY day;
+
+-- name: HasHabitDay :one
+SELECT count(*) FROM habit_days WHERE habit = ? AND day = ?;
+
+-- name: SetStudyCheck :exec
+INSERT INTO study_checks (week, day, item, checked) VALUES (?, ?, ?, ?)
+ON CONFLICT (week, day, item) DO UPDATE SET checked = excluded.checked;
+
+-- name: ListStudyChecks :many
+SELECT item, checked FROM study_checks WHERE week = ? AND day = ?;
+
+-- name: GetStudyCheck :one
+SELECT checked FROM study_checks WHERE week = ? AND day = ? AND item = ?;
+
+-- name: SetState :exec
+INSERT INTO board_state (key, value) VALUES (?, ?)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+
+-- name: GetState :one
+SELECT value FROM board_state WHERE key = ?;
+
+-- name: RecentEvents :many
+SELECT id, stream, version, type, payload, actor, occurred_at FROM events
+WHERE type NOT IN ('CardMoved', 'CardResized', 'CardRaised', 'CardContentChanged', 'CardRecolored', 'CardRenamed', 'CardPinned')
+ORDER BY seq DESC LIMIT ?;
