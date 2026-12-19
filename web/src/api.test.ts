@@ -51,3 +51,13 @@ test("erro sem corpo JSON usa o status", async () => {
   const { api } = fake(500, "boom");
   await expect(api.state()).rejects.toThrow("Erro 500");
 });
+
+test("decidir pedido e desfazer ação de agente vão para as rotas certas", async () => {
+  const { api, calls } = fake(200, '{"id":"p1","status":"aprovado"}');
+  expect(await api.decide("p1", "aprovar")).toMatchObject({ status: "aprovado" });
+  expect(calls[0].url).toBe("/api/pedidos/p1/aprovar");
+  const undo = fake(204, "");
+  await undo.api.undoActivity("01ABC");
+  expect(undo.calls[0].url).toBe("/api/atividade/01ABC/desfazer");
+  expect(undo.calls[0].init.method).toBe("POST");
+});

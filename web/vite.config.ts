@@ -6,6 +6,6 @@ const api = process.env.BOARD_API ?? "http://127.0.0.1:8080";
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { "/api": api } },
-  preview: { proxy: { "/api": api } },
+  server: { proxy: { "/api": api, "/mcp": api } },
+  preview: { proxy: { "/api": api, "/mcp": api } },
 });

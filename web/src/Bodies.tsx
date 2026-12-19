@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { photoUrl } from "./api";
 import { addDays, dueInfo, mmss, pawDays } from "./logic";
-import type { BoardState, Card } from "./types";
+import type { AgentRequest, BoardState, Card } from "./types";
 import type { BoardActions } from "./useBoard";
 
 export interface BodyProps {
@@ -208,6 +208,8 @@ function Foto({ card, state, actions }: BodyProps) {
   );
 }
 
+const studyTime = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`);
+
 function Estudo({ card, state, actions }: BodyProps) {
   const s = state.study;
   const streak = state.studied.streak;
@@ -218,6 +220,11 @@ function Estudo({ card, state, actions }: BodyProps) {
       {streak > 0 && (
         <div className="streak" title="Dias seguidos com algum entregável marcado">
           {streak} {streak === 1 ? "dia seguido" : "dias seguidos"} de estudo
+        </div>
+      )}
+      {state.studyMinutes > 0 && (
+        <div className="streak" title="Sessões de estudo registradas hoje pelo Claude Code">
+          {studyTime(state.studyMinutes)} de sessão hoje
         </div>
       )}
       <div className="sec">{s.isToday ? "Hoje" : "Próximo dia"}</div>
@@ -368,17 +375,60 @@ function Foco({ card, actions }: BodyProps) {
   );
 }
 
-function Agentes({ state }: BodyProps) {
-  if (!state.activity.length) return <p className="empty">Nada por aqui ainda. O que você e os agentes fizerem aparece aqui.</p>;
+const actorClass = (actor: string) => (/^[a-z]+$/.test(actor) ? actor : "");
+
+function requestText(r: AgentRequest) {
+  const what =
+    r.kind === "descartar"
+      ? `quer descartar “${r.taskTitle}”`
+      : r.due
+        ? `quer mudar o prazo de “${r.taskTitle}” para ${r.due.slice(8, 10)}/${r.due.slice(5, 7)}`
+        : `quer tirar o prazo de “${r.taskTitle}”`;
+  return r.reason ? `${what}: ${r.reason}` : what;
+}
+
+function Agentes({ state, actions }: BodyProps) {
+  const requests = state.requests ?? [];
+  if (!state.activity.length && !requests.length)
+    return <p className="empty">Nada por aqui ainda. O que você e os agentes fizerem aparece aqui.</p>;
   return (
     <>
+      {requests.length > 0 && <div className="sec">Esperando você</div>}
+      {requests.map((r) => (
+        <div key={r.id} className={`dialog pedido ${actorClass(r.actor)}`}>
+          <span className="face">{r.actor.slice(0, 1).toUpperCase()}</span>
+          <p>
+            <b>{r.actor}</b>
+            {requestText(r)}
+          </p>
+          <div className="pedido-acoes">
+            <button type="button" className="go" onClick={() => void actions.decide(r.id, true)}>
+              Aprovar
+            </button>
+            <button type="button" onClick={() => void actions.decide(r.id, false)}>
+              Negar
+            </button>
+          </div>
+        </div>
+      ))}
+      {requests.length > 0 && state.activity.length > 0 && <div className="sec">Atividade</div>}
       {state.activity.map((a, i) => (
-        <div key={`${a.at}-${i}`} className={`dialog ${/^[a-z]+$/.test(a.actor) ? a.actor : ""}`}>
+        <div key={a.id || `${a.at}-${i}`} className={`dialog ${actorClass(a.actor)}`}>
           <span className="face">{a.actor.slice(0, 1).toUpperCase()}</span>
           <p>
             <b>{a.actor}</b>
             {a.text}
           </p>
+          {a.undoable && (
+            <button
+              type="button"
+              className="desfazer"
+              title="Desfazer o que o agente fez"
+              onClick={() => void actions.undoAgent(a.id)}
+            >
+              Desfazer
+            </button>
+          )}
         </div>
       ))}
     </>

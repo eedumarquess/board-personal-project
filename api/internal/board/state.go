@@ -31,25 +31,29 @@ type SyncStatus struct {
 
 // Activity é uma linha do card "Agentes".
 type Activity struct {
-	Actor string `json:"actor"`
-	Text  string `json:"text"`
-	At    string `json:"at"`
+	ID       string `json:"id"`
+	Actor    string `json:"actor"`
+	Text     string `json:"text"`
+	At       string `json:"at"`
+	Undoable bool   `json:"undoable"` // ação de agente que ainda dá para desfazer
 }
 
 // State é tudo o que a tela precisa para desenhar o quadro.
 type State struct {
-	Today     string     `json:"today"`
-	Locked    bool       `json:"locked"`
-	XP        int        `json:"xp"`
-	Level     int        `json:"level"`
-	Cards     []Card     `json:"cards"`
-	Tasks     []Task     `json:"tasks"`
-	English   Habit      `json:"english"`
-	Studied   Habit      `json:"studied"` // dias com estudo: entregável marcado ou hábito "estudo"
-	Study     *study.Day `json:"study"`
-	StudySync SyncStatus `json:"studySync"`
-	Activity  []Activity `json:"activity"`
-	Photos    []string   `json:"photos"`
+	Today        string     `json:"today"`
+	Locked       bool       `json:"locked"`
+	XP           int        `json:"xp"`
+	Level        int        `json:"level"`
+	Cards        []Card     `json:"cards"`
+	Tasks        []Task     `json:"tasks"`
+	English      Habit      `json:"english"`
+	Studied      Habit      `json:"studied"` // dias com estudo: entregável marcado ou hábito "estudo"
+	Study        *study.Day `json:"study"`
+	StudySync    SyncStatus `json:"studySync"`
+	StudyMinutes int        `json:"studyMinutes"` // sessões de estudo registradas hoje
+	Requests     []Request  `json:"requests"`     // pedidos de agente esperando aprovação
+	Activity     []Activity `json:"activity"`
+	Photos       []string   `json:"photos"`
 }
 
 // State monta o estado atual a partir das projeções.
@@ -100,6 +104,14 @@ func (s *Service) State(ctx context.Context) (State, error) {
 		return st, err
 	}
 	if st.StudySync, err = s.syncStatus(ctx); err != nil {
+		return st, err
+	}
+	minutes, err := s.q.SumStudyMinutes(ctx, today)
+	if err != nil {
+		return st, err
+	}
+	st.StudyMinutes = int(minutes)
+	if st.Requests, err = s.Requests(ctx); err != nil {
 		return st, err
 	}
 	if st.Activity, err = s.activity(ctx, 12); err != nil {
@@ -289,7 +301,7 @@ func (s *Service) activity(ctx context.Context, limit int) ([]Activity, error) {
 			break
 		}
 		if text := s.describe(ctx, r); text != "" {
-			out = append(out, Activity{Actor: r.Actor, Text: text, At: r.OccurredAt})
+			out = append(out, Activity{ID: r.ID, Actor: r.Actor, Text: text, At: r.OccurredAt, Undoable: s.canUndo(ctx, r)})
 		}
 	}
 	return out, nil
@@ -316,6 +328,10 @@ func (s *Service) describe(ctx context.Context, r views.RecentEventsRow) string 
 		Item    string `json:"item"`
 		Minutes int    `json:"minutes"`
 		Locked  bool   `json:"locked"`
+		Kind    string `json:"kind"`
+		TaskID  string `json:"taskId"`
+		Repo    string `json:"repo"`
+		Commits int    `json:"commits"`
 	}
 	_ = json.Unmarshal([]byte(r.Payload), &p)
 
@@ -356,6 +372,26 @@ func (s *Service) describe(ctx context.Context, r views.RecentEventsRow) string 
 		return "registrou " + id + " em " + shortDate(p.Day)
 	case HabitUnlogged:
 		return "desfez o registro de " + id + " em " + shortDate(p.Day)
+	case StudySessionLogged:
+		return fmt.Sprintf("registrou %s de estudo no %s (%d %s)", duration(p.Minutes), p.Repo, p.Commits, plural(p.Commits, "commit", "commits"))
+	case RequestCreated:
+		title := "uma tarefa"
+		if t, err := s.q.GetTask(ctx, p.TaskID); err == nil {
+			title = "“" + t.Title + "”"
+		}
+		if p.Kind == RequestChangeDeadline {
+			return "pediu para mudar o prazo de " + title + " para " + shortDate(p.Due)
+		}
+		return "pediu para descartar " + title
+	case RequestApproved, RequestDenied:
+		verb := "aprovou"
+		if r.Type == RequestDenied {
+			verb = "negou"
+		}
+		if req, err := s.q.GetRequest(ctx, id); err == nil {
+			return verb + " o pedido de " + req.Actor
+		}
+		return verb + " um pedido"
 	case StudyItemChecked:
 		return "marcou “" + p.Item + "”"
 	case StudyItemUnchecked:
@@ -372,4 +408,39 @@ func shortDate(day string) string {
 		return day
 	}
 	return t.Format("02/01")
+}
+
+func duration(min int) string {
+	if min < 60 {
+		return fmt.Sprintf("%d min", min)
+	}
+	if min%60 == 0 {
+		return fmt.Sprintf("%dh", min/60)
+	}
+	return fmt.Sprintf("%dh%02d", min/60, min%60)
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+// RecentActivity devolve as últimas linhas de atividade, de todos ou de um ator.
+func (s *Service) RecentActivity(ctx context.Context, limit int, actor string) ([]Activity, error) {
+	if actor == "" {
+		return s.activity(ctx, limit)
+	}
+	all, err := s.activity(ctx, 200)
+	if err != nil {
+		return nil, err
+	}
+	out := []Activity{}
+	for _, a := range all {
+		if a.Actor == actor && len(out) < limit {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }

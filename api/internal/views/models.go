@@ -8,6 +8,17 @@ import (
 	"database/sql"
 )
 
+type AgentToken struct {
+	ID         string
+	Agent      string
+	Name       string
+	Hash       string
+	Scopes     string
+	CreatedAt  string
+	LastUsedAt sql.NullString
+	RevokedAt  sql.NullString
+}
+
 type BoardState struct {
 	Key   string
 	Value string
@@ -47,6 +58,19 @@ type HabitDay struct {
 	Day   string
 }
 
+type Request struct {
+	ID        string
+	Actor     string
+	Kind      string
+	TaskID    string
+	Due       sql.NullString
+	Reason    string
+	Status    string
+	CreatedAt string
+	DecidedAt sql.NullString
+	Version   int64
+}
+
 type StudyCheck struct {
 	Week    string
 	Day     string
@@ -64,6 +88,15 @@ type StudyOutbox struct {
 	Status    string
 	Attempts  int64
 	LastError string
+}
+
+type StudySession struct {
+	ID      string
+	Actor   string
+	Day     string
+	Minutes int64
+	Repo    string
+	Commits int64
 }
 
 type Task struct {

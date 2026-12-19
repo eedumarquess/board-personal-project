@@ -148,6 +148,35 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 
 	case FocusCompleted:
 		return addXP(ctx, q, XPFocus)
+
+	case StudySessionLogged:
+		var p studySession
+		if err := decode(e, &p); err != nil {
+			return err
+		}
+		if err := q.InsertStudySession(ctx, views.InsertStudySessionParams{
+			ID: id, Actor: string(e.Actor), Day: p.Day, Minutes: int64(p.Minutes), Repo: p.Repo, Commits: int64(p.Commits),
+		}); err != nil {
+			return err
+		}
+		// a sessão também conta como dia de estudo
+		return q.AddHabitDay(ctx, views.AddHabitDayParams{Habit: "estudo", Day: p.Day})
+
+	case RequestCreated:
+		var p requestCreated
+		if err := decode(e, &p); err != nil {
+			return err
+		}
+		return q.InsertRequest(ctx, views.InsertRequestParams{
+			ID: id, Actor: string(e.Actor), Kind: p.Kind, TaskID: p.TaskID, Due: nullString(p.Due), Reason: p.Reason,
+			CreatedAt: stamp(e), Version: v,
+		})
+	case RequestApproved, RequestDenied:
+		status := "aprovado"
+		if e.Type == RequestDenied {
+			status = "negado"
+		}
+		return q.DecideRequest(ctx, views.DecideRequestParams{Status: status, DecidedAt: nullString(stamp(e)), Version: v, ID: id})
 	}
 	return fmt.Errorf("projeção: tipo de evento desconhecido %q", e.Type)
 }
