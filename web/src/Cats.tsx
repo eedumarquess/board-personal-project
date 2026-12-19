@@ -97,7 +97,7 @@ export function Cats({ cats, state, zoom, calm }: Props) {
   const meow = (i: number) => {
     const k = model.current[i];
     if (!k) return;
-    k.say = (k.say + 1) % 4;
+    k.say = (k.say + 1) % 5;
     k.wait = Date.now() + 6000;
     setBubbles((b) => ({ ...b, [i]: catLines(cats[i].name, stateRef.current, i)[k.say] }));
     setTimeout(() => setBubbles((b) => ({ ...b, [i]: "" })), 4000);

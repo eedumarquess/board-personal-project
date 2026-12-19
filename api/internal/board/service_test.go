@@ -10,6 +10,7 @@ import (
 
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/photos"
+	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
@@ -259,7 +260,7 @@ func TestEstudo(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "semanas", "semana-01.md"), []byte(md), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := novoServico(t, func(o *Options) { o.StudyDir = dir })
+	s := novoServico(t, func(o *Options) { o.Study = study.Dir(dir) })
 	ctx := t.Context()
 	st := estado(t, s)
 	if st.Study == nil || !st.Study.IsToday || len(st.Study.Items) != 2 || st.Study.Items[1].Done != true {

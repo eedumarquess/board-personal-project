@@ -137,10 +137,12 @@ describe("gatos", () => {
       today: "2026-12-18",
       tasks: [task(null), task(null), task("2026-12-01")],
       english: { days: [], streak: 0, doneToday: false },
+      studied: { days: [], streak: 3, doneToday: true },
     } as unknown as BoardState;
     const lines = catLines("Tom", s, 0);
     expect(lines[0]).toContain("Faltam 2 missões");
     expect(lines[1]).toContain("1 prazo atrasado");
     expect(lines[2]).toBe("E o inglês de hoje?");
+    expect(lines[3]).toContain("3 dias de estudo");
   });
 });

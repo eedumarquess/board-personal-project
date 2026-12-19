@@ -89,3 +89,25 @@ SELECT value FROM board_state WHERE key = ?;
 SELECT id, stream, version, type, payload, actor, occurred_at FROM events
 WHERE type NOT IN ('CardMoved', 'CardResized', 'CardRaised', 'CardContentChanged', 'CardRecolored', 'CardRenamed', 'CardPinned')
 ORDER BY seq DESC LIMIT ?;
+
+-- name: EnqueueStudySync :exec
+INSERT INTO study_outbox (event_id, week, day, item, checked) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (event_id) DO NOTHING;
+
+-- name: ListStudySync :many
+SELECT * FROM study_outbox WHERE status = 'pendente' ORDER BY seq LIMIT ?;
+
+-- name: DeleteStudySync :exec
+DELETE FROM study_outbox WHERE seq = ?;
+
+-- name: FailStudySync :exec
+UPDATE study_outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE seq = ?;
+
+-- name: CountStudySync :many
+SELECT status, COUNT(*) AS n FROM study_outbox GROUP BY status;
+
+-- name: ListStudyOverlay :many
+SELECT item, checked FROM study_outbox WHERE status = 'pendente' AND week = ? AND day = ? ORDER BY seq;
+
+-- name: ListEventTimes :many
+SELECT occurred_at FROM events WHERE type = ? AND occurred_at >= ? ORDER BY seq;

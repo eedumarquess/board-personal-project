@@ -9,6 +9,9 @@ services:
       BOARD_DB: /data/board.db
       BOARD_FOTOS_DIR: /fotos
       BOARD_ESTUDO_DIR: /estudo
+      BOARD_ESTUDO_REPO: ${BOARD_ESTUDO_REPO:-}
+      BOARD_ESTUDO_BRANCH: ${BOARD_ESTUDO_BRANCH:-main}
+      BOARD_GITHUB_TOKEN: ${BOARD_GITHUB_TOKEN:-}
       BOARD_TZ: ${BOARD_TZ:-America/Sao_Paulo}
     volumes:
       - board-data:/data
