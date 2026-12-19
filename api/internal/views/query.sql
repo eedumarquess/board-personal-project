@@ -111,3 +111,39 @@ SELECT item, checked FROM study_outbox WHERE status = 'pendente' AND week = ? AN
 
 -- name: ListEventTimes :many
 SELECT occurred_at FROM events WHERE type = ? AND occurred_at >= ? ORDER BY seq;
+
+-- name: InsertToken :exec
+INSERT INTO agent_tokens (id, agent, name, hash, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: GetTokenByHash :one
+SELECT * FROM agent_tokens WHERE hash = ? AND revoked_at IS NULL;
+
+-- name: TouchToken :exec
+UPDATE agent_tokens SET last_used_at = ? WHERE id = ?;
+
+-- name: ListTokens :many
+SELECT * FROM agent_tokens ORDER BY created_at;
+
+-- name: RevokeToken :execrows
+UPDATE agent_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL;
+
+-- name: InsertRequest :exec
+INSERT INTO requests (id, actor, kind, task_id, due, reason, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: DecideRequest :exec
+UPDATE requests SET status = ?, decided_at = ?, version = ? WHERE id = ?;
+
+-- name: GetRequest :one
+SELECT * FROM requests WHERE id = ?;
+
+-- name: ListPendingRequests :many
+SELECT * FROM requests WHERE status = 'pendente' ORDER BY created_at;
+
+-- name: InsertStudySession :exec
+INSERT INTO study_sessions (id, actor, day, minutes, repo, commits) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: SumStudyMinutes :one
+SELECT CAST(COALESCE(SUM(minutes), 0) AS INTEGER) AS minutes FROM study_sessions WHERE day = ?;
+
+-- name: GetEvent :one
+SELECT id, stream, version, type, payload, actor, occurred_at FROM events WHERE id = ?;

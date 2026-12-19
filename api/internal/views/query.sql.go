@@ -67,6 +67,27 @@ func (q *Queries) CountStudySync(ctx context.Context) ([]CountStudySyncRow, erro
 	return items, nil
 }
 
+const decideRequest = `-- name: DecideRequest :exec
+UPDATE requests SET status = ?, decided_at = ?, version = ? WHERE id = ?
+`
+
+type DecideRequestParams struct {
+	Status    string
+	DecidedAt sql.NullString
+	Version   int64
+	ID        string
+}
+
+func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) error {
+	_, err := q.db.ExecContext(ctx, decideRequest,
+		arg.Status,
+		arg.DecidedAt,
+		arg.Version,
+		arg.ID,
+	)
+	return err
+}
+
 const deleteStudySync = `-- name: DeleteStudySync :exec
 DELETE FROM study_outbox WHERE seq = ?
 `
@@ -141,6 +162,57 @@ func (q *Queries) GetCard(ctx context.Context, id string) (Card, error) {
 	return i, err
 }
 
+const getEvent = `-- name: GetEvent :one
+SELECT id, stream, version, type, payload, actor, occurred_at FROM events WHERE id = ?
+`
+
+type GetEventRow struct {
+	ID         string
+	Stream     string
+	Version    int64
+	Type       string
+	Payload    string
+	Actor      string
+	OccurredAt string
+}
+
+func (q *Queries) GetEvent(ctx context.Context, id string) (GetEventRow, error) {
+	row := q.db.QueryRowContext(ctx, getEvent, id)
+	var i GetEventRow
+	err := row.Scan(
+		&i.ID,
+		&i.Stream,
+		&i.Version,
+		&i.Type,
+		&i.Payload,
+		&i.Actor,
+		&i.OccurredAt,
+	)
+	return i, err
+}
+
+const getRequest = `-- name: GetRequest :one
+SELECT id, actor, kind, task_id, due, reason, status, created_at, decided_at, version FROM requests WHERE id = ?
+`
+
+func (q *Queries) GetRequest(ctx context.Context, id string) (Request, error) {
+	row := q.db.QueryRowContext(ctx, getRequest, id)
+	var i Request
+	err := row.Scan(
+		&i.ID,
+		&i.Actor,
+		&i.Kind,
+		&i.TaskID,
+		&i.Due,
+		&i.Reason,
+		&i.Status,
+		&i.CreatedAt,
+		&i.DecidedAt,
+		&i.Version,
+	)
+	return i, err
+}
+
 const getState = `-- name: GetState :one
 SELECT value FROM board_state WHERE key = ?
 `
@@ -184,6 +256,26 @@ func (q *Queries) GetTask(ctx context.Context, id string) (Task, error) {
 		&i.CreatedAt,
 		&i.DoneAt,
 		&i.Version,
+	)
+	return i, err
+}
+
+const getTokenByHash = `-- name: GetTokenByHash :one
+SELECT id, agent, name, hash, scopes, created_at, last_used_at, revoked_at FROM agent_tokens WHERE hash = ? AND revoked_at IS NULL
+`
+
+func (q *Queries) GetTokenByHash(ctx context.Context, hash string) (AgentToken, error) {
+	row := q.db.QueryRowContext(ctx, getTokenByHash, hash)
+	var i AgentToken
+	err := row.Scan(
+		&i.ID,
+		&i.Agent,
+		&i.Name,
+		&i.Hash,
+		&i.Scopes,
+		&i.CreatedAt,
+		&i.LastUsedAt,
+		&i.RevokedAt,
 	)
 	return i, err
 }
@@ -245,6 +337,60 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 	return err
 }
 
+const insertRequest = `-- name: InsertRequest :exec
+INSERT INTO requests (id, actor, kind, task_id, due, reason, created_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertRequestParams struct {
+	ID        string
+	Actor     string
+	Kind      string
+	TaskID    string
+	Due       sql.NullString
+	Reason    string
+	CreatedAt string
+	Version   int64
+}
+
+func (q *Queries) InsertRequest(ctx context.Context, arg InsertRequestParams) error {
+	_, err := q.db.ExecContext(ctx, insertRequest,
+		arg.ID,
+		arg.Actor,
+		arg.Kind,
+		arg.TaskID,
+		arg.Due,
+		arg.Reason,
+		arg.CreatedAt,
+		arg.Version,
+	)
+	return err
+}
+
+const insertStudySession = `-- name: InsertStudySession :exec
+INSERT INTO study_sessions (id, actor, day, minutes, repo, commits) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertStudySessionParams struct {
+	ID      string
+	Actor   string
+	Day     string
+	Minutes int64
+	Repo    string
+	Commits int64
+}
+
+func (q *Queries) InsertStudySession(ctx context.Context, arg InsertStudySessionParams) error {
+	_, err := q.db.ExecContext(ctx, insertStudySession,
+		arg.ID,
+		arg.Actor,
+		arg.Day,
+		arg.Minutes,
+		arg.Repo,
+		arg.Commits,
+	)
+	return err
+}
+
 const insertTask = `-- name: InsertTask :exec
 INSERT INTO tasks (id, title, due, status, created_at, version) VALUES (?, ?, ?, 'aberta', ?, ?)
 `
@@ -264,6 +410,31 @@ func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) error {
 		arg.Due,
 		arg.CreatedAt,
 		arg.Version,
+	)
+	return err
+}
+
+const insertToken = `-- name: InsertToken :exec
+INSERT INTO agent_tokens (id, agent, name, hash, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertTokenParams struct {
+	ID        string
+	Agent     string
+	Name      string
+	Hash      string
+	Scopes    string
+	CreatedAt string
+}
+
+func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error {
+	_, err := q.db.ExecContext(ctx, insertToken,
+		arg.ID,
+		arg.Agent,
+		arg.Name,
+		arg.Hash,
+		arg.Scopes,
+		arg.CreatedAt,
 	)
 	return err
 }
@@ -374,6 +545,44 @@ func (q *Queries) ListHabitDays(ctx context.Context, arg ListHabitDaysParams) ([
 	return items, nil
 }
 
+const listPendingRequests = `-- name: ListPendingRequests :many
+SELECT id, actor, kind, task_id, due, reason, status, created_at, decided_at, version FROM requests WHERE status = 'pendente' ORDER BY created_at
+`
+
+func (q *Queries) ListPendingRequests(ctx context.Context) ([]Request, error) {
+	rows, err := q.db.QueryContext(ctx, listPendingRequests)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Request{}
+	for rows.Next() {
+		var i Request
+		if err := rows.Scan(
+			&i.ID,
+			&i.Actor,
+			&i.Kind,
+			&i.TaskID,
+			&i.Due,
+			&i.Reason,
+			&i.Status,
+			&i.CreatedAt,
+			&i.DecidedAt,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStudyChecks = `-- name: ListStudyChecks :many
 SELECT item, checked FROM study_checks WHERE week = ? AND day = ?
 `
@@ -471,6 +680,42 @@ func (q *Queries) ListStudySync(ctx context.Context, limit int64) ([]StudyOutbox
 			&i.Status,
 			&i.Attempts,
 			&i.LastError,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTokens = `-- name: ListTokens :many
+SELECT id, agent, name, hash, scopes, created_at, last_used_at, revoked_at FROM agent_tokens ORDER BY created_at
+`
+
+func (q *Queries) ListTokens(ctx context.Context) ([]AgentToken, error) {
+	rows, err := q.db.QueryContext(ctx, listTokens)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentToken{}
+	for rows.Next() {
+		var i AgentToken
+		if err := rows.Scan(
+			&i.ID,
+			&i.Agent,
+			&i.Name,
+			&i.Hash,
+			&i.Scopes,
+			&i.CreatedAt,
+			&i.LastUsedAt,
+			&i.RevokedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -700,6 +945,23 @@ func (q *Queries) ResizeCard(ctx context.Context, arg ResizeCardParams) error {
 	return err
 }
 
+const revokeToken = `-- name: RevokeToken :execrows
+UPDATE agent_tokens SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL
+`
+
+type RevokeTokenParams struct {
+	RevokedAt sql.NullString
+	ID        string
+}
+
+func (q *Queries) RevokeToken(ctx context.Context, arg RevokeTokenParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, revokeToken, arg.RevokedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setCardContent = `-- name: SetCardContent :exec
 UPDATE cards SET content = ?, version = ? WHERE id = ?
 `
@@ -800,5 +1062,30 @@ func (q *Queries) SetTaskStatus(ctx context.Context, arg SetTaskStatusParams) er
 		arg.Version,
 		arg.ID,
 	)
+	return err
+}
+
+const sumStudyMinutes = `-- name: SumStudyMinutes :one
+SELECT CAST(COALESCE(SUM(minutes), 0) AS INTEGER) AS minutes FROM study_sessions WHERE day = ?
+`
+
+func (q *Queries) SumStudyMinutes(ctx context.Context, day string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, sumStudyMinutes, day)
+	var minutes int64
+	err := row.Scan(&minutes)
+	return minutes, err
+}
+
+const touchToken = `-- name: TouchToken :exec
+UPDATE agent_tokens SET last_used_at = ? WHERE id = ?
+`
+
+type TouchTokenParams struct {
+	LastUsedAt sql.NullString
+	ID         string
+}
+
+func (q *Queries) TouchToken(ctx context.Context, arg TouchTokenParams) error {
+	_, err := q.db.ExecContext(ctx, touchToken, arg.LastUsedAt, arg.ID)
 	return err
 }

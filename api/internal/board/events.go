@@ -32,6 +32,12 @@ const (
 	StudyItemUnchecked = "StudyItemUnchecked"
 
 	FocusCompleted = "FocusCompleted"
+
+	StudySessionLogged = "StudySessionLogged"
+
+	RequestCreated  = "RequestCreated"
+	RequestApproved = "RequestApproved"
+	RequestDenied   = "RequestDenied"
 )
 
 // XP de cada conquista. Desfazer tira o mesmo tanto.
@@ -53,6 +59,8 @@ func cardStream(id string) string    { return "card:" + id }
 func taskStream(id string) string    { return "task:" + id }
 func habitStream(name string) string { return "habit:" + name }
 func studyStream(week string) string { return "study:" + week }
+func sessionStream(id string) string { return "sessao:" + id }
+func requestStream(id string) string { return "pedido:" + id }
 
 // Payloads.
 
@@ -128,3 +136,17 @@ type focusCompleted struct {
 }
 
 type empty struct{}
+
+type studySession struct {
+	Day     string `json:"day"`
+	Minutes int    `json:"minutes"`
+	Repo    string `json:"repo"`
+	Commits int    `json:"commits"`
+}
+
+type requestCreated struct {
+	Kind   string `json:"kind"`
+	TaskID string `json:"taskId"`
+	Due    string `json:"due,omitempty"`
+	Reason string `json:"reason,omitempty"`
+}

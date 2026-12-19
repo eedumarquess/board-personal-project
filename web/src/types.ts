@@ -47,9 +47,26 @@ export interface Habit {
 }
 
 export interface Activity {
+  id: string;
   actor: string;
   text: string;
   at: string;
+  /** Ação de agente que ainda dá para desfazer pelo quadro. */
+  undoable: boolean;
+}
+
+/** Pedido de agente para uma ação destrutiva, à espera do Eduardo. */
+export interface AgentRequest {
+  id: string;
+  actor: string;
+  kind: "mudar_prazo" | "descartar";
+  taskId: string;
+  taskTitle: string;
+  due: string | null;
+  reason: string;
+  status: "pendente" | "aprovado" | "negado";
+  createdAt: string;
+  version: number;
 }
 
 export interface BoardState {
@@ -64,6 +81,8 @@ export interface BoardState {
   study: StudyDay | null;
   studySync: { enabled: boolean; pending: number; errors: number };
   activity: Activity[];
+  requests: AgentRequest[];
+  studyMinutes: number;
   photos: string[];
 }
 

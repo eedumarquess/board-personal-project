@@ -346,6 +346,34 @@ export function useBoard(api: Api) {
       focusDone(minutes: number, at: string) {
         return run("foco", () => api.focus(minutes), undefined, undefined, at);
       },
+
+      /** Aprova ou nega um pedido de agente. Não entra no desfazer local: a decisão fica no log. */
+      decide(id: string, approve: boolean) {
+        return enqueue(async () => {
+          try {
+            await api.decide(id, approve ? "aprovar" : "negar");
+            notify(approve ? "Pedido aprovado" : "Pedido negado");
+          } catch (err) {
+            await handle(err);
+            return;
+          }
+          await refresh().catch(() => {});
+        });
+      },
+
+      /** Desfaz uma ação feita por um agente (bloco Agentes). */
+      undoAgent(id: string) {
+        return enqueue(async () => {
+          try {
+            await api.undoActivity(id);
+            notify("Ação do agente desfeita");
+          } catch (err) {
+            await handle(err);
+            return;
+          }
+          await refresh().catch(() => {});
+        });
+      },
     };
   }, [api, cardOp, enqueue, handle, notify, patchCard, refresh, run, taskOp, travel, update]);
 
