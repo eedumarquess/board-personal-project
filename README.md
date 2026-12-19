@@ -2,7 +2,7 @@
 
 Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de cortiça em pixel art, feito para ser usado junto com agentes (Claude Code e Hermes).
 
-**Estado:** fase 1 (MVP local). O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 8 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O servidor MCP para os agentes é a fase 3.
+**Estado:** fase 2. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 8 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo vem de um repositório no GitHub e marcar um entregável no quadro vira commit nele. O servidor MCP para os agentes é a fase 3.
 
 - Decisões: `docs/adr/`
 - Vocabulário: `GLOSSARY.md`
@@ -12,6 +12,7 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 - **API (Go, `api/`):** cada mudança vira um evento numa tabela só de acréscimo (`internal/events`). As tabelas de leitura (`internal/views`, geradas com sqlc) são atualizadas na mesma transação. Toda escrita leva a versão que o cliente viu: se outra aba mudou antes, a resposta é `409` com o estado atual. Criações aceitam o cabeçalho `Idempotency-Key`, então um reenvio não duplica nada.
 - **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom) fica no aparelho, em `localStorage`.
 - **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro) e Agentes (atividade recente).
+- **Plano de estudo:** lido de um repositório (`semanas/semana-NN.md`) pela API do GitHub, com cache e ETag. Marcar um entregável entra numa fila e vira um commit que troca só aquele `[ ]`; o arquivo continua editável à mão e é a fonte da verdade (ADR 0012). A sequência de estudo conta os dias com algum entregável marcado.
 - **EXP:** tarefa concluída +10, inglês +20, entregável de estudo +25, foco +30. A cada 100, um nível.
 
 ### API
@@ -40,12 +41,26 @@ Só por variável de ambiente.
 | `BOARD_ADDR` | `127.0.0.1:8080` | onde a API escuta |
 | `BOARD_DB` | `board.db` | arquivo SQLite |
 | `BOARD_FOTOS_DIR` | `../fotos` | pasta das fotos da polaroid (só leitura) |
-| `BOARD_ESTUDO_DIR` | vazio | pasta do plano de estudo, com `semanas/semana-NN.md`; vazio desliga o card |
+| `BOARD_ESTUDO_REPO` | vazio | repositório do plano no GitHub (`dono/nome`); marcar no quadro vira commit |
+| `BOARD_ESTUDO_BRANCH` | `main` | branch do plano |
+| `BOARD_GITHUB_TOKEN` | vazio | token *fine-grained* só desse repositório, com *Contents: Read and write* |
+| `BOARD_ESTUDO_CACHE` | `5m` | de quanto em quanto tempo relê o plano |
+| `BOARD_ESTUDO_DIR` | vazio | sem repositório: pasta local com `semanas/semana-NN.md`, só leitura; sem nenhum dos dois, o card fica vazio |
 | `BOARD_TZ` | `America/Sao_Paulo` | fuso de "hoje" |
 | `VITE_NOME` | vazio | nome na saudação (build do front) |
 | `VITE_GATOS` | dois gatos padrão | `Nome:#cor,Nome:#cor` (build do front) |
 
 **Fotos e dados pessoais nunca entram no git.** A pasta `fotos/` está no `.gitignore` e é montada como volume. O formato do plano de estudo está em `deploy/estudo-exemplo/`.
+
+## Importar uma lista de tarefas
+
+```powershell
+cd api
+go run ./cmd/board importar-todo -n C:\caminho\TODO.md   # só mostra
+go run ./cmd/board importar-todo C:\caminho\TODO.md      # importa no BOARD_DB
+```
+
+Cada item aberto (`- [ ]`) vira uma tarefa criada pelo ator `sistema`; subitens levam o nome do pai na frente. Rodar de novo não duplica. No compose: `docker compose run --rm -v /mnt/c/caminho/TODO.md:/TODO.md:ro api importar-todo /TODO.md` (dentro do WSL).
 
 ## Pré-requisitos
 

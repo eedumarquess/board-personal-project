@@ -1,6 +1,7 @@
-// Package study lê o plano de estudo em Markdown (semanas/semana-NN.md) e acha o dia de estudo.
+// Package study lê o plano de estudo em Markdown (semanas/semana-NN.md), acha o dia de estudo
+// e marca entregáveis no próprio arquivo.
 //
-// Formato esperado de cada semana (o mesmo de 04-estudo/plano):
+// Formato esperado de cada semana (o mesmo do repositório estudo-plano):
 //
 //	> 21/12/2026 a 27/12/2026 · ...
 //	## Seg 21/12: título do dia
@@ -15,7 +16,9 @@
 package study
 
 import (
-	"bufio"
+	"bytes"
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -30,6 +33,7 @@ import (
 type Item struct {
 	Text string `json:"text"`
 	Done bool   `json:"done"`
+	line int    // linha no arquivo, para Toggle
 }
 
 // Day é o dia de estudo que o card mostra.
@@ -44,12 +48,62 @@ type Day struct {
 	English   string `json:"english"`
 }
 
+// File é uma semana do plano: nome (semana-01.md), conteúdo e versão (o SHA do blob no GitHub).
+type File struct {
+	Name string
+	Data []byte
+	SHA  string
+}
+
+// Week é o nome da semana sem a extensão (semana-01).
+func (f File) Week() string { return strings.TrimSuffix(f.Name, ".md") }
+
+// Source entrega as semanas do plano.
+type Source interface {
+	Weeks(ctx context.Context) ([]File, error)
+}
+
+// Writer é uma fonte em que dá para gravar: lê uma semana fresca e grava por commit.
+type Writer interface {
+	Source
+	Week(ctx context.Context, name string) (File, error)
+	// Commit grava data no lugar da versão sha. ErrStale se o arquivo mudou desde então.
+	Commit(ctx context.Context, name string, data []byte, sha, message string) (string, error)
+}
+
+// ErrStale: o arquivo mudou desde a leitura; leia de novo e refaça a mudança.
+var ErrStale = errors.New("o arquivo mudou desde a leitura")
+
+// ErrNotFound: a semana não existe na fonte.
+var ErrNotFound = errors.New("semana não encontrada")
+
+// Dir lê as semanas de uma pasta local (só leitura).
+type Dir string
+
+// Weeks lê dir/semanas/semana-*.md. Pasta inexistente devolve nenhuma semana.
+func (d Dir) Weeks(context.Context) ([]File, error) {
+	paths, err := filepath.Glob(filepath.Join(string(d), "semanas", "semana-*.md"))
+	if err != nil {
+		return nil, err
+	}
+	files := make([]File, 0, len(paths))
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, File{Name: filepath.Base(p), Data: data})
+	}
+	return files, nil
+}
+
 var (
 	reRange   = regexp.MustCompile(`(\d{2})/(\d{2})/(\d{4})\s+a\s+(\d{2})/(\d{2})/(\d{4})`)
 	reDayDate = regexp.MustCompile(`\b(\d{2})/(\d{2})\b`)
 	reItem    = regexp.MustCompile(`^\s+- \[([ xX])\]\s+(.+)$`)
 	reField   = regexp.MustCompile(`^- \*\*([^*:]+):?\*\*:?\s*(.*)$`)
 	reMarkup  = regexp.MustCompile("[`*]")
+	reWeek    = regexp.MustCompile(`^semana-\d{2,3}\.md$`)
 )
 
 type section struct {
@@ -59,27 +113,23 @@ type section struct {
 }
 
 // Find devolve o dia de estudo de hoje ou, se hoje não tem, o próximo dia com entregáveis.
-// nil quando o plano acabou ou a pasta não existe.
-func Find(dir string, today time.Time) (*Day, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "semanas", "semana-*.md"))
-	if err != nil {
-		return nil, err
-	}
-	sort.Strings(files)
+// nil quando o plano acabou ou não há semanas.
+func Find(files []File, today time.Time) *Day {
+	sorted := append([]File(nil), files...)
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Name < sorted[j].Name })
 	hoje := today.Format(time.DateOnly)
 	var next *Day
-	for _, f := range files {
-		secs, err := parseFile(f)
-		if err != nil {
-			return nil, err
+	for _, f := range sorted {
+		if !reWeek.MatchString(f.Name) {
+			continue
 		}
-		for _, s := range secs {
+		for _, s := range parse(f.Week(), f.Data) {
 			for _, d := range s.dates {
 				switch {
 				case d == hoje && !s.free:
 					day := s.day
 					day.Date, day.IsToday = d, true
-					return &day, nil
+					return &day
 				case d > hoje && !s.free && next == nil:
 					day := s.day
 					day.Date = d
@@ -88,17 +138,50 @@ func Find(dir string, today time.Time) (*Day, error) {
 			}
 		}
 	}
-	return next, nil
+	return next
 }
 
-func parseFile(path string) ([]section, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
+// Toggle marca ou desmarca o entregável item do dia date (AAAA-MM-DD) e devolve o arquivo novo.
+// found é false se o dia ou o item não existem; changed é false se já estava como pedido.
+// O resto do arquivo (inclusive fins de linha) fica igual.
+func Toggle(data []byte, date, item string, checked bool) (out []byte, found, changed bool) {
+	for _, s := range parse("", data) {
+		if !contains(s.dates, date) {
+			continue
+		}
+		for _, it := range s.day.Items {
+			if it.Text != item {
+				continue
+			}
+			if it.Done == checked {
+				return data, true, false
+			}
+			lines := bytes.SplitAfter(data, []byte("\n"))
+			line := lines[it.line]
+			i := bytes.Index(line, []byte("- ["))
+			mark := byte(' ')
+			if checked {
+				mark = 'x'
+			}
+			fixed := append([]byte(nil), line...)
+			fixed[i+3] = mark
+			lines[it.line] = fixed
+			return bytes.Join(lines, nil), true, true
+		}
 	}
-	defer f.Close()
+	return data, false, false
+}
 
-	week := strings.TrimSuffix(filepath.Base(path), ".md")
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func parse(week string, data []byte) []section {
 	var (
 		secs      []section
 		cur       *section
@@ -106,9 +189,8 @@ func parseFile(path string) ([]section, error) {
 		startMon  int
 		inItems   bool
 	)
-	sc := bufio.NewScanner(f)
-	for sc.Scan() {
-		line := strings.TrimRight(sc.Text(), " \t")
+	for n, raw := range strings.Split(string(data), "\n") {
+		line := strings.TrimRight(raw, " \t\r")
 		if m := reRange.FindStringSubmatch(line); m != nil && startYear == 0 {
 			startMon, _ = strconv.Atoi(m[2])
 			startYear, _ = strconv.Atoi(m[3])
@@ -143,7 +225,7 @@ func parseFile(path string) ([]section, error) {
 			continue
 		}
 		if m := reItem.FindStringSubmatch(line); m != nil && inItems {
-			cur.day.Items = append(cur.day.Items, Item{Text: clean(m[2]), Done: m[1] != " "})
+			cur.day.Items = append(cur.day.Items, Item{Text: clean(m[2]), Done: m[1] != " ", line: n})
 			continue
 		}
 		if m := reField.FindStringSubmatch(line); m != nil {
@@ -165,15 +247,12 @@ func parseFile(path string) ([]section, error) {
 	if cur != nil {
 		secs = append(secs, *cur)
 	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("ler %s: %w", path, err)
-	}
 	for i := range secs {
 		if len(secs[i].day.Items) > 0 {
 			secs[i].free = false
 		}
 	}
-	return secs, nil
+	return secs
 }
 
 func clean(s string) string {

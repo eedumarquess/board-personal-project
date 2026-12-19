@@ -161,6 +161,7 @@ export function catLines(name: string, s: BoardState, index: number): string[] {
     open ? `Faltam ${open} missões. Começa pela menor.` : "Missões zeradas. Agora carinho.",
     late ? `Tem ${late} prazo atrasado. Eu vi.` : "Nenhum prazo atrasado. Suspeito.",
     s.english.doneToday ? "Inglês feito. Aprovado." : "E o inglês de hoje?",
+    s.studied.streak > 1 ? `${s.studied.streak} dias de estudo seguidos. Respeito.` : "Um entregável hoje já conta.",
     index % 2 === 0 ? `Commit pequeno. Soneca grande. — ${name}` : "datetime sem fuso? Não aqui.",
   ];
 }

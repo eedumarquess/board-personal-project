@@ -210,9 +210,16 @@ function Foto({ card, state, actions }: BodyProps) {
 
 function Estudo({ card, state, actions }: BodyProps) {
   const s = state.study;
-  if (!s) return <p className="empty">Nenhum dia de estudo pela frente. Configure a pasta do plano (BOARD_ESTUDO_DIR).</p>;
+  const streak = state.studied.streak;
+  const sync = state.studySync;
+  if (!s) return <p className="empty">Nenhum dia de estudo pela frente. Configure o plano (BOARD_ESTUDO_REPO ou BOARD_ESTUDO_DIR).</p>;
   return (
     <>
+      {streak > 0 && (
+        <div className="streak" title="Dias seguidos com algum entregável marcado">
+          {streak} {streak === 1 ? "dia seguido" : "dias seguidos"} de estudo
+        </div>
+      )}
       <div className="sec">{s.isToday ? "Hoje" : "Próximo dia"}</div>
       <div>{s.title}</div>
       {s.objective && (
@@ -242,6 +249,12 @@ function Estudo({ card, state, actions }: BodyProps) {
           <div className="sec">Inglês</div>
           <div>{s.english}</div>
         </>
+      )}
+      {sync.enabled && (sync.pending > 0 || sync.errors > 0) && (
+        <p className="sync" role="status">
+          {sync.pending > 0 && `${sync.pending} ${sync.pending === 1 ? "marcação esperando" : "marcações esperando"} para ir ao plano no GitHub. `}
+          {sync.errors > 0 && `${sync.errors} não ${sync.errors === 1 ? "achou o item" : "acharam o item"} no arquivo (ele foi editado); vale o arquivo.`}
+        </p>
       )}
     </>
   );

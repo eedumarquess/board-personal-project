@@ -40,6 +40,12 @@ export interface StudyDay {
   english: string;
 }
 
+export interface Habit {
+  days: string[];
+  streak: number;
+  doneToday: boolean;
+}
+
 export interface Activity {
   actor: string;
   text: string;
@@ -53,8 +59,10 @@ export interface BoardState {
   level: number;
   cards: Card[];
   tasks: Task[];
-  english: { days: string[]; streak: number; doneToday: boolean };
+  english: Habit;
+  studied: Habit;
   study: StudyDay | null;
+  studySync: { enabled: boolean; pending: number; errors: number };
   activity: Activity[];
   photos: string[];
 }
