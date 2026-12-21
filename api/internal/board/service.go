@@ -48,6 +48,7 @@ type Service struct {
 
 	nudge  chan struct{} // acorda o sincronizador do plano
 	syncMu sync.Mutex
+	reqMu  sync.Mutex // decidir pedidos, um de cada vez
 }
 
 // Options configura o serviço.
