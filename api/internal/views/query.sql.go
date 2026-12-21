@@ -35,6 +35,86 @@ func (q *Queries) CountCards(ctx context.Context) (int64, error) {
 	return count, err
 }
 
+const countStudySync = `-- name: CountStudySync :many
+SELECT status, COUNT(*) AS n FROM study_outbox GROUP BY status
+`
+
+type CountStudySyncRow struct {
+	Status string
+	N      int64
+}
+
+func (q *Queries) CountStudySync(ctx context.Context) ([]CountStudySyncRow, error) {
+	rows, err := q.db.QueryContext(ctx, countStudySync)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountStudySyncRow{}
+	for rows.Next() {
+		var i CountStudySyncRow
+		if err := rows.Scan(&i.Status, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deleteStudySync = `-- name: DeleteStudySync :exec
+DELETE FROM study_outbox WHERE seq = ?
+`
+
+func (q *Queries) DeleteStudySync(ctx context.Context, seq int64) error {
+	_, err := q.db.ExecContext(ctx, deleteStudySync, seq)
+	return err
+}
+
+const enqueueStudySync = `-- name: EnqueueStudySync :exec
+INSERT INTO study_outbox (event_id, week, day, item, checked) VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (event_id) DO NOTHING
+`
+
+type EnqueueStudySyncParams struct {
+	EventID string
+	Week    string
+	Day     string
+	Item    string
+	Checked int64
+}
+
+func (q *Queries) EnqueueStudySync(ctx context.Context, arg EnqueueStudySyncParams) error {
+	_, err := q.db.ExecContext(ctx, enqueueStudySync,
+		arg.EventID,
+		arg.Week,
+		arg.Day,
+		arg.Item,
+		arg.Checked,
+	)
+	return err
+}
+
+const failStudySync = `-- name: FailStudySync :exec
+UPDATE study_outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE seq = ?
+`
+
+type FailStudySyncParams struct {
+	Status    string
+	LastError string
+	Seq       int64
+}
+
+func (q *Queries) FailStudySync(ctx context.Context, arg FailStudySyncParams) error {
+	_, err := q.db.ExecContext(ctx, failStudySync, arg.Status, arg.LastError, arg.Seq)
+	return err
+}
+
 const getCard = `-- name: GetCard :one
 SELECT id, type, x, y, w, h, z, r, color, title, pinned, content, removed, version FROM cards WHERE id = ?
 `
@@ -230,6 +310,38 @@ func (q *Queries) ListCards(ctx context.Context) ([]Card, error) {
 	return items, nil
 }
 
+const listEventTimes = `-- name: ListEventTimes :many
+SELECT occurred_at FROM events WHERE type = ? AND occurred_at >= ? ORDER BY seq
+`
+
+type ListEventTimesParams struct {
+	Type       string
+	OccurredAt string
+}
+
+func (q *Queries) ListEventTimes(ctx context.Context, arg ListEventTimesParams) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listEventTimes, arg.Type, arg.OccurredAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var occurred_at string
+		if err := rows.Scan(&occurred_at); err != nil {
+			return nil, err
+		}
+		items = append(items, occurred_at)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listHabitDays = `-- name: ListHabitDays :many
 SELECT day FROM habit_days WHERE habit = ? AND day >= ? ORDER BY day
 `
@@ -286,6 +398,80 @@ func (q *Queries) ListStudyChecks(ctx context.Context, arg ListStudyChecksParams
 	for rows.Next() {
 		var i ListStudyChecksRow
 		if err := rows.Scan(&i.Item, &i.Checked); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStudyOverlay = `-- name: ListStudyOverlay :many
+SELECT item, checked FROM study_outbox WHERE status = 'pendente' AND week = ? AND day = ? ORDER BY seq
+`
+
+type ListStudyOverlayParams struct {
+	Week string
+	Day  string
+}
+
+type ListStudyOverlayRow struct {
+	Item    string
+	Checked int64
+}
+
+func (q *Queries) ListStudyOverlay(ctx context.Context, arg ListStudyOverlayParams) ([]ListStudyOverlayRow, error) {
+	rows, err := q.db.QueryContext(ctx, listStudyOverlay, arg.Week, arg.Day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStudyOverlayRow{}
+	for rows.Next() {
+		var i ListStudyOverlayRow
+		if err := rows.Scan(&i.Item, &i.Checked); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listStudySync = `-- name: ListStudySync :many
+SELECT seq, event_id, week, day, item, checked, status, attempts, last_error FROM study_outbox WHERE status = 'pendente' ORDER BY seq LIMIT ?
+`
+
+func (q *Queries) ListStudySync(ctx context.Context, limit int64) ([]StudyOutbox, error) {
+	rows, err := q.db.QueryContext(ctx, listStudySync, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StudyOutbox{}
+	for rows.Next() {
+		var i StudyOutbox
+		if err := rows.Scan(
+			&i.Seq,
+			&i.EventID,
+			&i.Week,
+			&i.Day,
+			&i.Item,
+			&i.Checked,
+			&i.Status,
+			&i.Attempts,
+			&i.LastError,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

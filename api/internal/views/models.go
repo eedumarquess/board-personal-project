@@ -54,6 +54,18 @@ type StudyCheck struct {
 	Checked int64
 }
 
+type StudyOutbox struct {
+	Seq       int64
+	EventID   string
+	Week      string
+	Day       string
+	Item      string
+	Checked   int64
+	Status    string
+	Attempts  int64
+	LastError string
+}
+
 type Task struct {
 	ID        string
 	Title     string

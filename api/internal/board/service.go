@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -17,6 +18,7 @@ import (
 
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/photos"
+	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
@@ -37,19 +39,22 @@ type Meta struct {
 
 // Service executa os comandos do quadro e monta o estado para a tela.
 type Service struct {
-	store    *events.Store
-	q        *views.Queries
-	loc      *time.Location
-	now      func() time.Time
-	studyDir string
-	photos   photos.Dir
+	store  *events.Store
+	q      *views.Queries
+	loc    *time.Location
+	now    func() time.Time
+	study  study.Source // nil desliga o card de estudo
+	photos photos.Dir
+
+	nudge  chan struct{} // acorda o sincronizador do plano
+	syncMu sync.Mutex
 }
 
 // Options configura o serviço.
 type Options struct {
 	Location *time.Location // fuso do "hoje"; padrão America/Sao_Paulo
 	Now      func() time.Time
-	StudyDir string // pasta com semanas/semana-NN.md; vazio desliga o card de estudo
+	Study    study.Source // de onde vem o plano (pasta ou GitHub); nil desliga o card de estudo
 	Photos   photos.Dir
 }
 
@@ -62,7 +67,7 @@ func New(store *events.Store, opt Options) *Service {
 		opt.Location = time.UTC
 	}
 	return &Service{store: store, q: views.New(store.DB()), loc: opt.Location, now: opt.Now,
-		studyDir: opt.StudyDir, photos: opt.Photos}
+		study: opt.Study, photos: opt.Photos, nudge: make(chan struct{}, 1)}
 }
 
 // ---------------------------------------------------------------- cards
@@ -416,13 +421,13 @@ func (s *Service) CheckStudy(ctx context.Context, m Meta, week, day, item string
 	if err := checkDay(day, false); err != nil {
 		return err
 	}
-	return s.appendLatest(ctx, m, studyStream(week), func() (string, any, bool, error) {
-		cur, err := s.q.GetStudyCheck(ctx, views.GetStudyCheckParams{Week: week, Day: day, Item: item})
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+	err := s.appendLatest(ctx, m, studyStream(week), func() (string, any, bool, error) {
+		cur, known, err := s.studyChecked(ctx, week, day, item)
+		if err != nil {
 			return "", nil, false, err
 		}
-		if err == nil && (cur == 1) == checked {
-			return "", nil, false, nil
+		if known && cur == checked {
+			return "", nil, false, nil // já está como pedido
 		}
 		typ := StudyItemChecked
 		if !checked {
@@ -430,6 +435,10 @@ func (s *Service) CheckStudy(ctx context.Context, m Meta, week, day, item string
 		}
 		return typ, studyItem{Day: day, Item: item}, true, nil
 	})
+	if err == nil {
+		s.Nudge()
+	}
+	return err
 }
 
 // FocusDone registra um bloco de foco terminado.

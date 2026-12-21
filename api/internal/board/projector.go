@@ -137,6 +137,10 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 		if err := q.SetStudyCheck(ctx, views.SetStudyCheckParams{Week: id, Day: p.Day, Item: p.Item, Checked: boolInt(checked)}); err != nil {
 			return err
 		}
+		// fila para virar commit no plano (só é lida quando o plano vem do GitHub)
+		if err := q.EnqueueStudySync(ctx, views.EnqueueStudySyncParams{EventID: e.ID, Week: id, Day: p.Day, Item: p.Item, Checked: boolInt(checked)}); err != nil {
+			return err
+		}
 		if checked {
 			return addXP(ctx, q, XPStudy)
 		}
