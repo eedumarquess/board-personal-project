@@ -15,4 +15,7 @@
 - **Ator:** quem gerou um evento: `eduardo`, `claude`, `hermes` ou `sistema`.
 - **Evento:** fato registrado, nunca alterado nem apagado.
 - **Projeção:** tabela de leitura calculada a partir dos eventos.
-- **Pedido de confirmação:** ação de um agente que só vale depois de aprovada.
+- **Pedido de confirmação:** ação de um agente (mudar prazo, descartar) que só vale depois de aprovada no card Agentes. Estados: pendente, aprovado, negado. No código, `Request`.
+- **Token de agente:** credencial de um agente (`claude` ou `hermes`) com escopos `ler`, `escrever` e `confirmar`; guardado só como hash e revogável.
+- **Sessão de estudo:** tempo de trabalho no repositório de estudo registrado pelo hook do Claude Code (minutos, repositório, commits). Marca o hábito `estudo` do dia.
+- **Desfazer ação de agente:** compensar, pelo quadro, um evento feito por agente, enquanto ele for o último do seu item.

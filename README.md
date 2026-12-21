@@ -2,7 +2,7 @@
 
 Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de cortiça em pixel art, feito para ser usado junto com agentes (Claude Code e Hermes).
 
-**Estado:** fase 2. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 8 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo vem de um repositório no GitHub e marcar um entregável no quadro vira commit nele. O servidor MCP para os agentes é a fase 3.
+**Estado:** fase 3. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 8 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo vem de um repositório no GitHub e marcar um entregável no quadro vira commit nele. Os agentes (Claude Code, Hermes) usam o quadro pelo servidor MCP em `/mcp`, com token próprio; ações destrutivas viram pedidos que você aprova no card Agentes, e o que um agente fez dá para desfazer de lá.
 
 - Decisões: `docs/adr/`
 - Vocabulário: `GLOSSARY.md`
@@ -11,7 +11,7 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 
 - **API (Go, `api/`):** cada mudança vira um evento numa tabela só de acréscimo (`internal/events`). As tabelas de leitura (`internal/views`, geradas com sqlc) são atualizadas na mesma transação. Toda escrita leva a versão que o cliente viu: se outra aba mudou antes, a resposta é `409` com o estado atual. Criações aceitam o cabeçalho `Idempotency-Key`, então um reenvio não duplica nada.
 - **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom) fica no aparelho, em `localStorage`.
-- **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro) e Agentes (atividade recente).
+- **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro) e Agentes (pedidos esperando aprovação e atividade recente, com desfazer nas ações de agente).
 - **Plano de estudo:** lido de um repositório (`semanas/semana-NN.md`) pela API do GitHub, com cache e ETag. Marcar um entregável entra numa fila e vira um commit que troca só aquele `[ ]`; o arquivo continua editável à mão e é a fonte da verdade (ADR 0012). A sequência de estudo conta os dias com algum entregável marcado.
 - **EXP:** tarefa concluída +10, inglês +20, entregável de estudo +25, foco +30. A cada 100, um nível.
 
@@ -28,9 +28,38 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 | `POST /api/habitos/{nome}` | registra ou tira um dia do hábito |
 | `POST /api/estudo` | marca ou desmarca um entregável do dia de estudo |
 | `POST /api/foco` | registra um foco terminado |
+| `POST /api/pedidos/{id}/{acao}` | `aprovar` ou `negar` um pedido de agente |
+| `POST /api/atividade/{id}/desfazer` | desfaz uma ação de agente (se ainda for a última daquele item) |
 | `GET /api/fotos/{nome}` | serve uma foto da pasta de fotos |
 
 Todo `POST` exige `Content-Type: application/json` (um formulário de outro site não consegue mandar isso sem permissão).
+
+### MCP (agentes)
+
+`POST /mcp`: Streamable HTTP sem sessão, respostas em JSON (ADR 0013). Cada agente usa um token próprio no cabeçalho `Authorization: Bearer` (ADR 0008).
+
+| Ferramenta | Escopo | O que faz |
+|---|---|---|
+| `hoje` | ler | resumo do dia: pendências, dia de estudo, hábitos, pedidos |
+| `listar_pendencias` | ler | tarefas com prazo até uma data |
+| `listar_tarefas` | ler | `abertas`, `feitas_hoje` ou `todas` |
+| `atividade_recente` | ler | o que foi feito no quadro, por ator |
+| `criar_tarefa` | escrever | cria tarefa (com prazo vira pendência); `chave` evita duplicar |
+| `concluir` / `reabrir` | escrever | muda o estado de uma tarefa |
+| `registrar_habito` | escrever | registra um dia de hábito |
+| `marcar_estudo` | escrever | marca ou desmarca um entregável do dia (número, texto ou trecho) |
+| `registrar_sessao_estudo` | escrever | sessão terminada (minutos, repositório, commits); conta como dia de estudo |
+| `mudar_prazo` / `descartar` | confirmar | cria um pedido; só acontece quando você aprova no quadro |
+
+Tokens:
+
+```bash
+go run ./cmd/board token criar -agente claude -nome notebook -escopos ler,escrever,confirmar
+go run ./cmd/board token listar
+go run ./cmd/board token revogar ID
+```
+
+No compose: `docker compose exec api /board token ...`. O token aparece uma vez; o banco guarda só o hash. Configurar o Claude Code e o hook de sessão de estudo: `agentes/claude-code/README.md`.
 
 ## Configuração
 

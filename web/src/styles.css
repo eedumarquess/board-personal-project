@@ -126,6 +126,9 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
 .eduardo { --a: #3f7d52; }
 .dialog p { margin: 0; flex: 1; line-height: 1.25; }
 .dialog b { font-weight: 400; font-size: 17px; opacity: .65; display: block; text-transform: capitalize; }
+.dialog.pedido { flex-wrap: wrap; background: #fff6d8; }
+.pedido-acoes { flex-basis: 100%; display: flex; justify-content: flex-end; gap: 6px; }
+.dialog button.desfazer { align-self: center; font-size: 17px; padding: 1px 8px; }
 
 .pop-menu { position: fixed; z-index: 80; background: var(--paper); box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 10px 12px 0 rgba(27,18,38,.35); padding: 10px; display: flex; flex-direction: column; gap: 8px; width: 214px; max-height: calc(100% - 24px); overflow: auto; }
 .pop-menu input { margin: 3px; background: #fff; padding: 3px 8px; }

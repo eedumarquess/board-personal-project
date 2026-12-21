@@ -16,8 +16,11 @@
 //
 // Uso:
 //
-//	board                              serve a API
+//	board                              serve a API (/api para a tela, /mcp para os agentes)
 //	board importar-todo [-n] ARQUIVO   importa os itens abertos de um TODO.md (-n só mostra)
+//	board token criar -agente claude -nome "Claude Code no PC" -escopos ler,escrever,confirmar
+//	board token listar
+//	board token revogar ID
 package main
 
 import (
@@ -29,11 +32,13 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	_ "time/tzdata" // a imagem distroless não tem a base de fusos
 
+	"github.com/eedumarquess/board-personal-project/internal/agentes"
 	"github.com/eedumarquess/board-personal-project/internal/board"
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/httpapi"
@@ -45,8 +50,13 @@ import (
 
 func main() {
 	run := serve
-	if len(os.Args) > 1 && os.Args[1] == "importar-todo" {
-		run = func() error { return importTodo(os.Args[2:]) }
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "importar-todo":
+			run = func() error { return importTodo(os.Args[2:]) }
+		case "token":
+			run = func() error { return tokens(os.Args[2:]) }
+		}
 	}
 	if err := run(); err != nil {
 		slog.Error("board parou", "erro", err)
@@ -82,7 +92,7 @@ func serve() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.New(svc, fotos),
+		Handler:           routes(svc, fotos),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -100,6 +110,69 @@ func serve() error {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	return nil
+}
+
+// routes junta a API da tela e o servidor MCP dos agentes.
+func routes(svc *board.Service, fotos photos.Dir) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("/mcp", agentes.Handler(svc, "fase-3"))
+	mux.Handle("/", httpapi.New(svc, fotos))
+	return mux
+}
+
+// tokens cria, lista e revoga os tokens dos agentes. O segredo só aparece na criação.
+func tokens(args []string) error {
+	if len(args) == 0 {
+		return errors.New("uso: board token criar|listar|revogar")
+	}
+	svc, closeDB, err := openService(context.Background(), board.Options{})
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	ctx := context.Background()
+	switch args[0] {
+	case "criar":
+		fs := flag.NewFlagSet("token criar", flag.ContinueOnError)
+		agent := fs.String("agente", "", "claude ou hermes")
+		name := fs.String("nome", "", "para que serve, ex.: Claude Code no PC")
+		scopes := fs.String("escopos", "ler", "ler, escrever e/ou confirmar, separados por vírgula")
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
+		plain, t, err := svc.CreateToken(ctx, events.Actor(*agent), *name, strings.Split(*scopes, ","))
+		if err != nil {
+			return err
+		}
+		fmt.Printf("Token %s (%s, %s) criado. Guarde agora, ele não aparece de novo:\n\n%s\n", t.ID, t.Agent, strings.Join(t.Scopes, ","), plain)
+	case "listar":
+		list, err := svc.ListTokens(ctx)
+		if err != nil {
+			return err
+		}
+		for _, t := range list {
+			state := "ativo"
+			if t.RevokedAt != "" {
+				state = "revogado em " + t.RevokedAt
+			}
+			used := t.LastUsedAt
+			if used == "" {
+				used = "nunca"
+			}
+			fmt.Printf("%s  %-7s  %-30s  %-24s  usado: %-20s  %s\n", t.ID, t.Agent, t.Name, strings.Join(t.Scopes, ","), used, state)
+		}
+	case "revogar":
+		if len(args) != 2 {
+			return errors.New("uso: board token revogar ID")
+		}
+		if err := svc.RevokeToken(ctx, args[1]); err != nil {
+			return err
+		}
+		fmt.Println("Token revogado.")
+	default:
+		return fmt.Errorf("subcomando desconhecido %q: use criar, listar ou revogar", args[0])
 	}
 	return nil
 }

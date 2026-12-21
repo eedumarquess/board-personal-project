@@ -74,6 +74,9 @@ func TestRotasBasicas(t *testing.T) {
 		{"campo desconhecido", http.MethodPost, "/api/tarefas", `{"titulo":"x"}`, http.StatusBadRequest},
 		{"tarefa sem título", http.MethodPost, "/api/tarefas", `{"title":""}`, http.StatusBadRequest},
 		{"foto que não existe", http.MethodGet, "/api/fotos/nada.webp", "", http.StatusNotFound},
+		{"ação de pedido desconhecida", http.MethodPost, "/api/pedidos/x/apagar", "{}", http.StatusNotFound},
+		{"pedido que não existe", http.MethodPost, "/api/pedidos/x/aprovar", "{}", http.StatusNotFound},
+		{"desfazer evento que não existe", http.MethodPost, "/api/atividade/x/desfazer", "{}", http.StatusNotFound},
 		{"foto fora da pasta", http.MethodGet, "/api/fotos/..%2Fb.db", "", http.StatusNotFound},
 	}
 	for _, tt := range tests {

@@ -40,6 +40,8 @@ func New(svc *board.Service, ph photos.Dir) http.Handler {
 	mux.HandleFunc("POST /api/estudo", a.study)
 	mux.HandleFunc("POST /api/foco", a.focus)
 	mux.HandleFunc("GET /api/fotos/{nome}", a.photo)
+	mux.HandleFunc("POST /api/pedidos/{id}/{acao}", a.decide)
+	mux.HandleFunc("POST /api/atividade/{id}/desfazer", a.undo)
 	return mux
 }
 
@@ -242,6 +244,39 @@ func (a *api) focus(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// ---------------------------------------------------------------- pedidos e desfazer (fase 3)
+
+func (a *api) decide(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}) {
+		return
+	}
+	approve := map[string]*bool{"aprovar": ptr(true), "negar": ptr(false)}[r.PathValue("acao")]
+	if approve == nil {
+		http.NotFound(w, r)
+		return
+	}
+	ctx, id := r.Context(), r.PathValue("id")
+	req, err := a.svc.DecideRequest(ctx, meta(r), id, *approve)
+	if err != nil {
+		a.fail(w, r, err, func() (any, error) { return a.svc.Request(ctx, id) })
+		return
+	}
+	writeJSON(w, http.StatusOK, req)
+}
+
+func (a *api) undo(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}) {
+		return
+	}
+	if err := a.svc.Undo(r.Context(), meta(r), r.PathValue("id")); err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func ptr[T any](v T) *T { return &v }
 
 func (a *api) photo(w http.ResponseWriter, r *http.Request) {
 	path, ok := a.photos.Path(r.PathValue("nome"))
