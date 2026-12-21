@@ -25,6 +25,7 @@ type Projector func(ctx context.Context, tx *sql.Tx, e Event) error
 type Store struct {
 	db         *sql.DB
 	projectors []Projector
+	now        func() time.Time
 }
 
 // Open abre (ou cria) o banco em path.
@@ -40,7 +41,12 @@ func Open(ctx context.Context, path string, projectors ...Projector) (*Store, er
 		db.Close()
 		return nil, fmt.Errorf("criar tabelas: %w", err)
 	}
-	return &Store{db: db, projectors: projectors}, nil
+	return &Store{db: db, projectors: projectors, now: time.Now}, nil
+}
+
+// SetClock troca o relógio usado para carimbar os eventos em Append (só para testes).
+func (s *Store) SetClock(now func() time.Time) {
+	s.now = now
 }
 
 // Close fecha o banco.
@@ -108,7 +114,7 @@ func (s *Store) Append(ctx context.Context, expectedVersion int, e NewEvent) (Ev
 		NewEvent:   e,
 		ID:         newID(),
 		Version:    current + 1,
-		OccurredAt: time.Now().UTC(),
+		OccurredAt: s.now().UTC(),
 	}
 	key := sql.NullString{String: e.IdempotencyKey, Valid: e.IdempotencyKey != ""}
 	if _, err := tx.ExecContext(ctx,

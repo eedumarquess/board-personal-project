@@ -23,6 +23,7 @@ func novoServico(t *testing.T, opts ...func(*Options)) *Service {
 	if err != nil {
 		t.Fatal(err)
 	}
+	store.SetClock(func() time.Time { return agora })
 	t.Cleanup(func() { store.Close() })
 	if err := views.Migrate(t.Context(), store.DB()); err != nil {
 		t.Fatal(err)
