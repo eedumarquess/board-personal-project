@@ -56,6 +56,24 @@ func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) er
 	return err
 }
 
+const deleteNotebook = `-- name: DeleteNotebook :exec
+DELETE FROM notebooks WHERE id = ?
+`
+
+func (q *Queries) DeleteNotebook(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteNotebook, id)
+	return err
+}
+
+const deletePages = `-- name: DeletePages :exec
+DELETE FROM notebook_pages WHERE notebook = ?
+`
+
+func (q *Queries) DeletePages(ctx context.Context, notebook string) error {
+	_, err := q.db.ExecContext(ctx, deletePages, notebook)
+	return err
+}
+
 const getCard = `-- name: GetCard :one
 SELECT id, type, x, y, w, h, z, r, color, title, pinned, content, removed, version FROM cards WHERE id = ?
 `

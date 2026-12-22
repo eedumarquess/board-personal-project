@@ -2,7 +2,7 @@ import { type CSSProperties, useCallback, useEffect, useReducer, useRef, useStat
 import type { Api } from "./api";
 import { mix } from "./book";
 import { PageWriter, previewOf } from "./diary";
-import { NotebookForm } from "./Estante";
+import { DeleteNotebook, NotebookForm } from "./Estante";
 import { addDays, addMonths, formatDay, monthDays } from "./logic";
 import type { Notebook, PageDay } from "./types";
 
@@ -23,11 +23,13 @@ interface Props {
   onEdit(name: string, color: string): void;
   /** Tira o caderno do cabeçalho, com as páginas guardadas. */
   onStore(): void;
+  /** Apaga o caderno e as páginas, sem volta. */
+  onDelete(): void;
   onClose(): void;
 }
 
 /** O caderno aberto: índice à esquerda, a página do dia à direita. */
-export function Diary({ api, notebook, today, onEdit, onStore, onClose }: Props) {
+export function Diary({ api, notebook, today, onEdit, onStore, onDelete, onClose }: Props) {
   const { id } = notebook;
   const [editing, setEditing] = useState(false);
   const [day, setDay] = useState(today);
@@ -159,6 +161,7 @@ export function Diary({ api, notebook, today, onEdit, onStore, onClose }: Props)
                 }}
               />
               <button onClick={() => void close(onStore)}>Guardar caderno</button>
+              <DeleteNotebook name={notebook.name} pages={days.length} onDelete={() => void close(onDelete)} />
             </div>
           )}
           <div className="diario-nav">

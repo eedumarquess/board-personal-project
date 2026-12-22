@@ -66,6 +66,7 @@ export function makeApi(fetcher: typeof fetch = (...a) => fetch(...a)) {
       call<void>("POST", `/api/cadernos/${encodeURIComponent(id)}/editar`, { name, color }),
     notebookAction: (id: string, acao: "guardar" | "restaurar") =>
       call<void>("POST", `/api/cadernos/${encodeURIComponent(id)}/${acao}`, {}),
+    deleteNotebook: (id: string, name: string) => call<void>("POST", `/api/cadernos/${encodeURIComponent(id)}/excluir`, { name }),
     pages: (notebook: string) => call<PageDay[]>("GET", `/api/cadernos/${encodeURIComponent(notebook)}/paginas`),
     page: (notebook: string, day: string) =>
       call<NotebookPage>("GET", `/api/cadernos/${encodeURIComponent(notebook)}/paginas/${encodeURIComponent(day)}`),

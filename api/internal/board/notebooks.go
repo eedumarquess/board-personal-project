@@ -144,6 +144,30 @@ func (s *Service) ArchiveNotebook(ctx context.Context, id string, archived bool)
 	return s.q.UpdateNotebook(ctx, views.UpdateNotebookParams{Name: n.Name, Color: n.Color, Archived: boolInt(archived), ID: id})
 }
 
+// DeleteNotebook apaga o caderno e todas as páginas, sem volta. name confirma qual é: precisa bater com o nome dele.
+func (s *Service) DeleteNotebook(ctx context.Context, id, name string) error {
+	n, err := s.notebook(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(strings.TrimSpace(name), n.Name) {
+		return fmt.Errorf("%w: para excluir, escreva o nome do caderno", ErrInvalid)
+	}
+	tx, err := s.store.DB().BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() // não faz nada se o Commit já aconteceu
+	q := s.q.WithTx(tx)
+	if err := q.DeletePages(ctx, id); err != nil {
+		return err
+	}
+	if err := q.DeleteNotebook(ctx, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // Pages lista os dias com algo escrito, do mais novo para o mais antigo.
 func (s *Service) Pages(ctx context.Context, notebook string) ([]PageDay, error) {
 	if _, err := s.notebook(ctx, notebook); err != nil {

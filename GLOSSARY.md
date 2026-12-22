@@ -11,6 +11,7 @@
 - **Plano:** o roadmap e as semanas de estudo, guardados no banco como documentos Markdown.
 - **Caderno:** um dos livrinhos do cabeçalho, com nome, cor e uma *página* por dia; o primeiro é o Diário. Só o Eduardo lê e escreve; não gera evento nem EXP.
 - **Guardar caderno:** tirar do cabeçalho sem perder as páginas; criar com o mesmo nome traz de volta.
+- **Excluir caderno:** apagar o caderno e todas as páginas, sem volta; pede o nome para confirmar.
 - **Card:** objeto no quadro, com tipo, posição, tamanho, ordem, cor, travamento e conteúdo.
 - **Quadro:** o mural livre onde os cards ficam.
 - **Câmera:** posição e zoom de quem está olhando o quadro; é do aparelho, não do quadro.

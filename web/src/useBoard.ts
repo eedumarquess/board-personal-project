@@ -404,6 +404,13 @@ export function useBoard(api: Api) {
         });
       },
 
+      /** Apaga o caderno e as páginas. Não entra no desfazer: não tem volta. */
+      deleteNotebook(id: string, name: string) {
+        return run("excluir caderno", () => api.deleteNotebook(id, name)).then(() => {
+          if (!ref.current?.notebooks.some((n) => n.id === id)) notify("Caderno excluído");
+        });
+      },
+
       focusDone(minutes: number, at: string) {
         return run("foco", () => api.focus(minutes), undefined, undefined, at);
       },

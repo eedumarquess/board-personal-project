@@ -34,7 +34,7 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 | `POST /api/pedidos/{id}/{acao}` | `aprovar` ou `negar` um pedido de agente |
 | `POST /api/atividade/{id}/desfazer` | desfaz uma ação de agente (se ainda for a última daquele item) |
 | `POST /api/cadernos` | cria um caderno (`name`, `color`) |
-| `POST /api/cadernos/{id}/{acao}` | `editar` (`name`, `color`), `guardar` ou `restaurar` |
+| `POST /api/cadernos/{id}/{acao}` | `editar` (`name`, `color`), `guardar`, `restaurar` ou `excluir` (apaga as páginas; `name` confirma) |
 | `GET /api/cadernos/{id}/paginas` | dias com texto e o começo de cada um |
 | `GET /api/cadernos/{id}/paginas/{dia}` | a página de um dia (`version` 0 se ainda não existe) |
 | `POST /api/cadernos/{id}/paginas/{dia}` | grava a página inteira (`version`, `content`) |

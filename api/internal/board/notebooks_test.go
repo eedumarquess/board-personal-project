@@ -97,3 +97,35 @@ func TestCadernos(t *testing.T) {
 		t.Errorf("caderno que não existe: %v", err)
 	}
 }
+
+func TestExcluirCaderno(t *testing.T) {
+	s := novoServico(t)
+	ctx := t.Context()
+	n := must(s.CreateNotebook(ctx, "Ideias", "#8a3346"))
+	must(s.SavePage(ctx, n.ID, "2026-12-18", 0, "uma ideia"))
+	must(s.SavePage(ctx, "diario", "2026-12-18", 0, "meu dia"))
+
+	if err := s.DeleteNotebook(ctx, n.ID, "Diário"); !errors.Is(err, ErrInvalid) {
+		t.Errorf("nome errado: %v", err)
+	}
+	if must(s.Page(ctx, n.ID, "2026-12-18")).Content != "uma ideia" {
+		t.Error("apagou sem confirmar")
+	}
+	if err := s.DeleteNotebook(ctx, n.ID, " ideias "); err != nil {
+		t.Fatal(err)
+	}
+	if l := must(s.Notebooks(ctx)); len(l) != 1 || must(s.Page(ctx, "diario", "2026-12-18")).Content != "meu dia" {
+		t.Errorf("mexeu no diário: %+v", l)
+	}
+	if err := s.DeleteNotebook(ctx, n.ID, "Ideias"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("de novo: %v", err)
+	}
+	var left int
+	if err := s.store.DB().QueryRowContext(ctx, "SELECT count(*) FROM notebook_pages WHERE notebook = ?", n.ID).Scan(&left); err != nil || left != 0 {
+		t.Errorf("sobraram %d páginas (%v)", left, err)
+	}
+	// ao contrário do guardado, o nome volta vazio
+	if again := must(s.CreateNotebook(ctx, "Ideias", "#8a3346")); again.ID == n.ID {
+		t.Error("trouxe o excluído de volta")
+	}
+}

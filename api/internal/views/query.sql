@@ -164,6 +164,12 @@ INSERT INTO notebooks (id, name, color) VALUES (?, ?, ?);
 -- name: UpdateNotebook :exec
 UPDATE notebooks SET name = ?, color = ?, archived = ? WHERE id = ?;
 
+-- name: DeleteNotebook :exec
+DELETE FROM notebooks WHERE id = ?;
+
+-- name: DeletePages :exec
+DELETE FROM notebook_pages WHERE notebook = ?;
+
 -- name: ListPages :many
 SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM notebook_pages
 WHERE notebook = ? AND content <> '' ORDER BY day DESC;

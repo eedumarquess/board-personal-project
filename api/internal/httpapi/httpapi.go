@@ -331,6 +331,8 @@ func (a *api) notebookAction(w http.ResponseWriter, r *http.Request) {
 		err = a.svc.ArchiveNotebook(r.Context(), id, true)
 	case "restaurar":
 		err = a.svc.ArchiveNotebook(r.Context(), id, false)
+	case "excluir":
+		err = a.svc.DeleteNotebook(r.Context(), id, in.Name)
 	default:
 		http.NotFound(w, r)
 		return

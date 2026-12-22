@@ -61,3 +61,39 @@ export function NotebookForm(props: { name?: string; color: string; action: stri
     </form>
   );
 }
+
+/** Excluir de vez: só libera depois de escrever o nome do caderno. */
+export function DeleteNotebook({ name, pages, onDelete }: { name: string; pages: number; onDelete(): void }) {
+  const [asking, setAsking] = useState(false);
+  const [typed, setTyped] = useState("");
+  const sure = typed.trim().toLowerCase() === name.toLowerCase();
+  if (!asking) {
+    return (
+      <button className="excluir" onClick={() => setAsking(true)}>
+        Excluir de vez
+      </button>
+    );
+  }
+  return (
+    <form
+      className="caderno-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (sure) onDelete();
+      }}
+    >
+      <p>
+        {pages === 0 ? "O caderno some, sem volta." : `O caderno e ${pages === 1 ? "a página escrita" : `as ${pages} páginas escritas`} somem, sem volta.`} Para confirmar, escreva <b>{name}</b>.
+      </p>
+      <input autoFocus value={typed} maxLength={24} aria-label={`Escreva ${name} para confirmar`} onChange={(e) => setTyped(e.target.value)} />
+      <div className="par">
+        <button type="button" onClick={() => setAsking(false)}>
+          Cancelar
+        </button>
+        <button className="perigo" disabled={!sure}>
+          Excluir
+        </button>
+      </div>
+    </form>
+  );
+}

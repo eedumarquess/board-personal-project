@@ -219,6 +219,7 @@ export function App() {
           today={state.today}
           onEdit={(name, color) => void actions.editNotebook(notebook.id, name, color)}
           onStore={() => void actions.storeNotebook(notebook.id)}
+          onDelete={() => void actions.deleteNotebook(notebook.id, notebook.name)}
           onClose={() => setNotebookId(null)}
         />
       )}
