@@ -2,6 +2,6 @@
   "name": "board",
   "private": true,
   "scripts": {
-    "dev": "npm --prefix web run dev:all"
+    "dev": "node scripts/dev.mjs"
   }
 }

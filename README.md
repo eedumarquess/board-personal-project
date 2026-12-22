@@ -101,9 +101,10 @@ Na raiz do repo:
 
 ```powershell
 npm --prefix web install   # só na primeira vez
-$env:BOARD_ESTUDO_DIR = "C:\caminho\do\plano"   # opcional
 npm run dev
 ```
+
+O `npm run dev` lê o `deploy/.env`, o mesmo arquivo do compose (crie a partir do `.env.example`). `BOARD_FOTOS` e `BOARD_ESTUDO` são relativos a `deploy/`, e `BOARD_NOME` e `BOARD_GATOS` vão para o front. Uma variável já definida no terminal vale mais que a do arquivo.
 
 Abra http://localhost:5173. O Vite atualiza a tela e o `air` recompila e reinicia a API quando um `.go` ou `.sql` muda. `Ctrl+C` encerra os dois. O banco fica em `api/board.db`.
 
