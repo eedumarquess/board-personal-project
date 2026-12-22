@@ -35,7 +35,7 @@ export interface StudyDay {
   date: string;
   isToday: boolean;
   objective: string;
-  items: { text: string; done: boolean }[];
+  items: { text: string; done: boolean; kind?: "leitura" }[];
   reading: string;
   english: string;
 }

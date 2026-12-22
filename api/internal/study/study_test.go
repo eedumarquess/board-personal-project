@@ -62,8 +62,8 @@ func TestCampos(t *testing.T) {
 	if d.Objective != "entender o problema." || d.Reading != "Um livro, capítulo 1." || d.English != "What is a domain model?" {
 		t.Errorf("campos: %+v", d)
 	}
-	want := []Item{{Text: "Repositório exemplo criado", Done: true}, {Text: "README de uma página", Done: false}}
-	if len(d.Items) != 2 || d.Items[0].Text != want[0].Text || d.Items[0].Done != want[0].Done || d.Items[1].Text != want[1].Text || d.Items[1].Done {
+	want := []Item{{Text: "Repositório exemplo criado", Done: true}, {Text: "README de uma página", Done: false}, {Text: "Leitura: Um livro, capítulo 1."}}
+	if len(d.Items) != 3 || d.Items[0].Text != want[0].Text || d.Items[0].Done != want[0].Done || d.Items[1].Text != want[1].Text || d.Items[1].Done || d.Items[2].Text != want[2].Text {
 		t.Errorf("itens = %+v, quero %+v", d.Items, want)
 	}
 }
@@ -115,5 +115,31 @@ func TestToggleMantemCRLF(t *testing.T) {
 	out, _, changed := Toggle(orig, "2026-12-28", "Item", true)
 	if !changed || string(out) != strings.Replace(string(orig), "[ ]", "[x]", 1) {
 		t.Fatalf("%q", out)
+	}
+}
+
+func TestLeituraEMarcavel(t *testing.T) {
+	data := []byte("> 21/12/2026 a 27/12/2026\r\n## Seg 21/12: x\r\n- **Entregável:**\r\n  - [ ] a\r\n- **Leitura:** cap. 1\r\n\r\n## Qui 24/12: livre\r\n- **Leitura:** opcional\r\n")
+	day := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+
+	got := Find([]File{{Name: "semana-01.md", Data: data}}, day)
+	if len(got.Items) != 2 || got.Items[1].Text != "Leitura: cap. 1" || got.Items[1].Kind != KindReading || got.Items[1].Done {
+		t.Fatalf("itens: %+v", got.Items)
+	}
+
+	marked, found, changed := Toggle(data, "2026-12-21", "Leitura: cap. 1", true)
+	if !found || !changed || string(marked) != strings.Replace(string(data), "- **Leitura:** cap. 1", "- [x] **Leitura:** cap. 1", 1) {
+		t.Fatalf("marcar: found=%v changed=%v\n%q", found, changed, marked)
+	}
+	if got := Find([]File{{Name: "semana-01.md", Data: marked}}, day); !got.Items[1].Done || got.Reading != "cap. 1" {
+		t.Fatalf("relido: %+v", got)
+	}
+	unmarked, _, changed := Toggle(marked, "2026-12-21", "Leitura: cap. 1", false)
+	if !changed || !strings.Contains(string(unmarked), "- [ ] **Leitura:** cap. 1\r\n") {
+		t.Fatalf("desmarcar: %q", unmarked)
+	}
+	// leitura num dia livre não tira a folga
+	if next := Find([]File{{Name: "semana-01.md", Data: data}}, time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC)); next != nil {
+		t.Fatalf("dia livre virou dia de estudo: %+v", next)
 	}
 }

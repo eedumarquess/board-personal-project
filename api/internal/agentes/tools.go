@@ -246,7 +246,7 @@ func register(srv *mcp.Server, svc *board.Service) {
 		})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "marcar_estudo", Annotations: idempotent,
-		Description: "Marca (ou desmarca, com desmarcar=true) um entregável do dia de estudo mostrado em hoje. A marcação vira commit no plano de estudo."},
+		Description: "Marca (ou desmarca, com desmarcar=true) um entregável ou a leitura do dia de estudo mostrado em hoje. A marcação vira commit no plano de estudo."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in estudoIn) (*mcp.CallToolResult, estudoOut, error) {
 			m, err := meta(req, board.ScopeWrite, "")
 			if err != nil {

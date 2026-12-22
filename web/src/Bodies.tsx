@@ -215,6 +215,8 @@ function Estudo({ card, state, actions }: BodyProps) {
   const streak = state.studied.streak;
   const sync = state.studySync;
   if (!s) return <p className="empty">Nenhum dia de estudo pela frente. Configure o plano (BOARD_ESTUDO_REPO ou BOARD_ESTUDO_DIR).</p>;
+  const deliverables = s.items.filter((it) => !it.kind);
+  const reading = s.items.find((it) => it.kind === "leitura");
   return (
     <>
       {streak > 0 && (
@@ -235,8 +237,8 @@ function Estudo({ card, state, actions }: BodyProps) {
           <div>{s.objective}</div>
         </>
       )}
-      {s.items.length > 0 && <div className="sec">Entregáveis</div>}
-      {s.items.map((it, i) => (
+      {deliverables.length > 0 && <div className="sec">Entregáveis</div>}
+      {deliverables.map((it, i) => (
         <Check
           key={it.text}
           id={`${card.id}-${s.week}-${i}`}
@@ -245,16 +247,31 @@ function Estudo({ card, state, actions }: BodyProps) {
           onToggle={(done) => void actions.study(s.week, s.date, it.text, done, card.id)}
         />
       ))}
-      {s.reading && (
+      {reading && (
         <>
           <div className="sec">Leitura</div>
-          <div>{s.reading}</div>
+          <Check
+            id={`${card.id}-${s.week}-leitura`}
+            text={s.reading}
+            done={reading.done}
+            onToggle={(done) => void actions.study(s.week, s.date, reading.text, done, card.id)}
+          />
         </>
       )}
       {s.english && (
         <>
           <div className="sec">Inglês</div>
-          <div>{s.english}</div>
+          {/* a marca é o carimbo do card Inglês; num dia que ainda não chegou não há o que carimbar */}
+          {s.isToday ? (
+            <Check
+              id={`${card.id}-${s.week}-ingles`}
+              text={s.english}
+              done={state.english.days.includes(s.date)}
+              onToggle={(done) => void actions.english(s.date, done, card.id)}
+            />
+          ) : (
+            <div>{s.english}</div>
+          )}
         </>
       )}
       {sync.enabled && (sync.pending > 0 || sync.errors > 0) && (
