@@ -355,29 +355,47 @@ function Foco({ card, actions }: BodyProps) {
   }, [timer.end, left, minutes, actions, card.id]);
 
   const reset = (m = minutes) => setTimer({ end: null, left: m * 60 });
+  const running = timer.end !== null;
+  const paused = !running && left < minutes * 60;
+  const status = timer.end
+    ? `focando até ${new Date(timer.end).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+    : paused
+      ? "pausado"
+      : "pronto · +30 XP";
+
   return (
-    <>
-      <div className="big">{mmss(left)}</div>
-      <div className="meter">
-        <i style={{ width: `${(left / (minutes * 60)) * 100}%` }} />
+    <div className={`foco ${running ? "rodando" : ""}`}>
+      <div className="foco-visor">
+        <div className="foco-tempo" role="timer">
+          {mmss(left)}
+        </div>
+        <div className="foco-estado">{status}</div>
+        <div className="foco-barra" aria-hidden="true">
+          <i style={{ width: `${(left / (minutes * 60)) * 100}%` }} />
+        </div>
       </div>
-      <div className="center">
+      <div className="foco-acoes">
         <button
-          className={timer.end ? "on" : "go"}
+          className={running ? "on" : "go"}
           onClick={() => {
             setNow(Date.now());
             setTimer(timer.end ? { end: null, left } : { end: Date.now() + left * 1000, left });
           }}
         >
-          {timer.end ? "Pausar" : "Começar"}
-        </button>{" "}
-        <button onClick={() => reset()}>Reiniciar</button>
+          {running ? "Pausar" : paused ? "Continuar" : "Começar"}
+        </button>
+        <button onClick={() => reset()} disabled={!running && !paused}>
+          Reiniciar
+        </button>
       </div>
-      <div className="center">
+      <div className="foco-tempos" role="group" aria-label="Duração do foco">
         {[15, 25, 50].map((m) => (
           <button
             key={m}
             className={minutes === m ? "on" : ""}
+            aria-pressed={minutes === m}
+            disabled={running}
+            title={running ? "Pause para trocar a duração" : undefined}
             onClick={() => {
               if (m === minutes) return;
               reset(m);
@@ -388,7 +406,7 @@ function Foco({ card, actions }: BodyProps) {
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
