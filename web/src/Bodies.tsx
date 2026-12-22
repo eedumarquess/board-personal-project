@@ -102,6 +102,7 @@ function Missoes({ card, state, actions }: BodyProps) {
   const tasks = state.tasks.filter((t) => !t.due && t.status !== "descartada");
   return (
     <>
+      <AddForm placeholder="Nova missão" onAdd={(t) => void actions.addTask(t, undefined, card.id)} />
       {tasks.length ? (
         tasks.map((t) => (
           <Check
@@ -114,9 +115,8 @@ function Missoes({ card, state, actions }: BodyProps) {
           />
         ))
       ) : (
-        <p className="empty">Nenhuma missão aberta. Escreva a próxima abaixo.</p>
+        <p className="empty">Nenhuma missão aberta. Escreva a próxima acima.</p>
       )}
-      <AddForm placeholder="Nova missão" onAdd={(t) => void actions.addTask(t, undefined, card.id)} />
     </>
   );
 }
@@ -127,6 +127,7 @@ function Prazos({ card, state, actions }: BodyProps) {
     .sort((a, b) => a.due.localeCompare(b.due));
   return (
     <>
+      <AddForm placeholder="Novo prazo" withDate={addDays(state.today, 1)} onAdd={(t, d) => void actions.addTask(t, d, card.id)} />
       {tasks.length ? (
         tasks.map((t) => {
           const d = dueInfo(t.due, state.today);
@@ -152,7 +153,6 @@ function Prazos({ card, state, actions }: BodyProps) {
       ) : (
         <p className="empty">Nada com data marcada.</p>
       )}
-      <AddForm placeholder="Novo prazo" withDate={addDays(state.today, 1)} onAdd={(t, d) => void actions.addTask(t, d, card.id)} />
     </>
   );
 }
