@@ -111,6 +111,22 @@ func (q *Queries) GetEvent(ctx context.Context, id string) (GetEventRow, error) 
 	return i, err
 }
 
+const getHabit = `-- name: GetHabit :one
+SELECT id, name, created_at, archived FROM habits WHERE id = ?
+`
+
+func (q *Queries) GetHabit(ctx context.Context, id string) (Habit, error) {
+	row := q.db.QueryRowContext(ctx, getHabit, id)
+	var i Habit
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.Archived,
+	)
+	return i, err
+}
+
 const getRequest = `-- name: GetRequest :one
 SELECT id, actor, kind, task_id, due, reason, status, created_at, decided_at, version FROM requests WHERE id = ?
 `
@@ -248,6 +264,21 @@ func (q *Queries) InsertCard(ctx context.Context, arg InsertCardParams) error {
 		arg.Content,
 		arg.Version,
 	)
+	return err
+}
+
+const insertHabit = `-- name: InsertHabit :exec
+INSERT INTO habits (id, name, created_at) VALUES (?, ?, ?)
+`
+
+type InsertHabitParams struct {
+	ID        string
+	Name      string
+	CreatedAt string
+}
+
+func (q *Queries) InsertHabit(ctx context.Context, arg InsertHabitParams) error {
+	_, err := q.db.ExecContext(ctx, insertHabit, arg.ID, arg.Name, arg.CreatedAt)
 	return err
 }
 
@@ -481,6 +512,38 @@ func (q *Queries) ListHabitDays(ctx context.Context, arg ListHabitDaysParams) ([
 			return nil, err
 		}
 		items = append(items, day)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHabits = `-- name: ListHabits :many
+SELECT id, name, created_at, archived FROM habits WHERE archived = 0 ORDER BY rowid
+`
+
+func (q *Queries) ListHabits(ctx context.Context) ([]Habit, error) {
+	rows, err := q.db.QueryContext(ctx, listHabits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Habit{}
+	for rows.Next() {
+		var i Habit
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.Archived,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -899,6 +962,20 @@ type SetCardRemovedParams struct {
 
 func (q *Queries) SetCardRemoved(ctx context.Context, arg SetCardRemovedParams) error {
 	_, err := q.db.ExecContext(ctx, setCardRemoved, arg.Removed, arg.Version, arg.ID)
+	return err
+}
+
+const setHabitArchived = `-- name: SetHabitArchived :exec
+UPDATE habits SET archived = ? WHERE id = ?
+`
+
+type SetHabitArchivedParams struct {
+	Archived int64
+	ID       string
+}
+
+func (q *Queries) SetHabitArchived(ctx context.Context, arg SetHabitArchivedParams) error {
+	_, err := q.db.ExecContext(ctx, setHabitArchived, arg.Archived, arg.ID)
 	return err
 }
 

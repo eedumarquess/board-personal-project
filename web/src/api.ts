@@ -55,6 +55,9 @@ export function makeApi(fetcher: typeof fetch = (...a) => fetch(...a)) {
       call<Task>("POST", `/api/tarefas/${encodeURIComponent(id)}/${acao}`, { version, due: due ?? "" }),
     habit: (name: string, day: string, logged: boolean) =>
       call<void>("POST", `/api/habitos/${encodeURIComponent(name)}`, { day, logged }),
+    createHabit: (name: string) => call<{ id: string }>("POST", "/api/habitos", { name }, key()),
+    habitAction: (id: string, acao: "arquivar" | "restaurar") =>
+      call<void>("POST", `/api/habitos/${encodeURIComponent(id)}/${acao}`, {}),
     study: (week: string, day: string, item: string, checked: boolean) =>
       call<void>("POST", "/api/estudo", { week, day, item, checked }),
     pref: (key: string, value: string) => call<void>("POST", `/api/preferencias/${encodeURIComponent(key)}`, { value }),

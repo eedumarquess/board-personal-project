@@ -27,6 +27,9 @@ const (
 
 	HabitLogged   = "HabitLogged"
 	HabitUnlogged = "HabitUnlogged"
+	HabitCreated  = "HabitCreated"
+	HabitArchived = "HabitArchived"
+	HabitRestored = "HabitRestored"
 
 	StudyItemChecked   = "StudyItemChecked"
 	StudyItemUnchecked = "StudyItemUnchecked"
@@ -45,7 +48,7 @@ const (
 const (
 	XPTask  = 10
 	XPStudy = 25
-	XPHabit = 20
+	XPHabit = 5
 	XPLevel = 100
 )
 
@@ -120,6 +123,10 @@ type taskCreated struct {
 
 type deadlineChanged struct {
 	Due string `json:"due"`
+}
+
+type habitCreated struct {
+	Name string `json:"name"`
 }
 
 type habitDay struct {

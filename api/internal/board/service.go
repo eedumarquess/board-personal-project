@@ -75,14 +75,16 @@ var CardTypes = map[string]struct {
 	Color   string
 	Content string
 }{
-	"missoes": {"Missões", 330, 330, "#f4e9d0", `{}`},
-	"prazos":  {"Prazos", 340, 340, "#f4e9d0", `{}`},
-	"nota":    {"Post-it", 220, 190, "#fff3a3", `{"text":""}`},
-	"foto":    {"Polaroid", 230, 300, "#ffffff", `{"photo":0,"caption":""}`},
-	"estudo":  {"Estudo de hoje", 400, 475, "#f4e9d0", `{}`},
-	"ingles":  {"Inglês", 320, 265, "#d4f4cf", `{}`},
-	"foco":    {"Foco", 270, 235, "#ffd6de", `{"minutes":25}`},
-	"agentes": {"Agentes", 340, 310, "#cfe8ff", `{}`},
+	"missoes":  {"Missões", 330, 330, "#f4e9d0", `{}`},
+	"prazos":   {"Prazos", 340, 340, "#f4e9d0", `{}`},
+	"nota":     {"Post-it", 220, 190, "#fff3a3", `{"text":""}`},
+	"foto":     {"Polaroid", 230, 300, "#ffffff", `{"photo":0,"caption":""}`},
+	"estudo":   {"Estudo de hoje", 400, 475, "#f4e9d0", `{}`},
+	"ingles":   {"Inglês", 320, 265, "#d4f4cf", `{}`},
+	"foco":     {"Foco", 270, 235, "#ffd6de", `{"minutes":25}`},
+	"agentes":  {"Agentes", 340, 310, "#cfe8ff", `{}`},
+	"habitos":  {"Hábitos", 420, 300, "#e6dcff", `{}`},
+	"evolucao": {"Evolução", 460, 365, "#d4f4cf", `{"view":"mapa"}`},
 }
 
 const (
@@ -377,36 +379,7 @@ func (s *Service) taskEvent(ctx context.Context, m Meta, id string, version int,
 	return s.Task(ctx, id)
 }
 
-// ---------------------------------------------------------------- hábitos, estudo, foco
-
-var reHabit = regexp.MustCompile(`^[a-z0-9-]{1,30}$`)
-
-// LogHabit registra o hábito num dia (vazio = hoje). Registrar de novo o mesmo dia não faz nada.
-func (s *Service) LogHabit(ctx context.Context, m Meta, habit, day string, logged bool) error {
-	if !reHabit.MatchString(habit) {
-		return fmt.Errorf("%w: nome de hábito inválido", ErrInvalid)
-	}
-	if day == "" {
-		day = s.today()
-	}
-	if err := checkDay(day, false); err != nil {
-		return err
-	}
-	return s.appendLatest(ctx, m, habitStream(habit), func() (string, any, bool, error) {
-		n, err := s.q.HasHabitDay(ctx, views.HasHabitDayParams{Habit: habit, Day: day})
-		if err != nil {
-			return "", nil, false, err
-		}
-		if (n > 0) == logged {
-			return "", nil, false, nil // já está como pedido
-		}
-		typ := HabitLogged
-		if !logged {
-			typ = HabitUnlogged
-		}
-		return typ, habitDay{Day: day}, true, nil
-	})
-}
+// ---------------------------------------------------------------- estudo, foco
 
 // CheckStudy marca ou desmarca um entregável do dia de estudo.
 func (s *Service) CheckStudy(ctx context.Context, m Meta, week, day, item string, checked bool) error {
@@ -453,6 +426,7 @@ var defaultLayout = []struct {
 }{
 	{"estudo", 40, 40, -0.6}, {"missoes", 470, 50, 0.8}, {"prazos", 830, 40, -0.8}, {"foto", 1205, 50, 3},
 	{"ingles", 475, 420, -1}, {"foco", 830, 385, 1.2}, {"agentes", 1130, 400, -0.5}, {"nota", 50, 545, -2.5},
+	{"habitos", 475, 730, 0.6}, {"evolucao", 925, 740, -0.6},
 }
 
 // EnsureBoard monta o quadro padrão na primeira vez (ator: sistema). Seguro para rodar a cada início.

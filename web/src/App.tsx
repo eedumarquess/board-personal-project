@@ -75,7 +75,7 @@ export function App() {
   const addCard = (type: CardType) => {
     setMenu(null);
     const center = board.current?.center() ?? { x: 400, y: 300 };
-    const t = { missoes: [330, 330], prazos: [340, 340], nota: [220, 190], foto: [230, 300], estudo: [400, 475], ingles: [320, 265], foco: [270, 235], agentes: [340, 310] }[type];
+    const t = { missoes: [330, 330], prazos: [340, 340], nota: [220, 190], foto: [230, 300], estudo: [400, 475], ingles: [320, 265], foco: [270, 235], agentes: [340, 310], habitos: [420, 300], evolucao: [460, 365] }[type];
     void actions.addCard({ type, x: Math.round(center.x - t[0] / 2 + Math.random() * 60 - 30), y: Math.round(center.y - t[1] / 2) });
   };
 

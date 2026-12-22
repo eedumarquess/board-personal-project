@@ -130,6 +130,15 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 		}
 		return addXP(ctx, q, -XPHabit)
 
+	case HabitCreated:
+		var p habitCreated
+		if err := decode(e, &p); err != nil {
+			return err
+		}
+		return q.InsertHabit(ctx, views.InsertHabitParams{ID: id, Name: p.Name, CreatedAt: stamp(e)})
+	case HabitArchived, HabitRestored:
+		return q.SetHabitArchived(ctx, views.SetHabitArchivedParams{Archived: boolInt(e.Type == HabitArchived), ID: id})
+
 	case StudyItemChecked, StudyItemUnchecked:
 		var p studyItem
 		if err := decode(e, &p); err != nil {

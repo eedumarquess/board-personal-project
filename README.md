@@ -2,7 +2,7 @@
 
 Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de cortiça em pixel art, feito para ser usado junto com agentes (Claude Code e Hermes).
 
-**Estado:** fase 3. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 8 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo, as marcações e o estado da tela ficam no mesmo banco, copiado uma vez por dia. Os agentes (Claude Code, Hermes) usam o quadro pelo servidor MCP em `/mcp`, com token próprio; ações destrutivas viram pedidos que você aprova no card Agentes, e o que um agente fez dá para desfazer de lá.
+**Estado:** fase 3. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 10 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo, as marcações e o estado da tela ficam no mesmo banco, copiado uma vez por dia. Os agentes (Claude Code, Hermes) usam o quadro pelo servidor MCP em `/mcp`, com token próprio; ações destrutivas viram pedidos que você aprova no card Agentes, e o que um agente fez dá para desfazer de lá.
 
 - Decisões: `docs/adr/`
 - Vocabulário: `GLOSSARY.md`
@@ -11,9 +11,9 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 
 - **API (Go, `api/`):** cada mudança vira um evento numa tabela só de acréscimo (`internal/events`). As tabelas de leitura (`internal/views`, geradas com sqlc) são atualizadas na mesma transação. Toda escrita leva a versão que o cliente viu: se outra aba mudou antes, a resposta é `409` com o estado atual. Criações aceitam o cabeçalho `Idempotency-Key`, então um reenvio não duplica nada.
 - **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom), os gatos e o cronômetro de foco são salvos no banco; tela estreita tem a sua câmera.
-- **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro) e Agentes (pedidos esperando aprovação e atividade recente, com desfazer nas ações de agente).
+- **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro), Hábitos (rotinas que você cadastra e marca por dia, com a última semana e a sequência), Evolução (mapa de calor, consistência por semana e mês contra mês dos hábitos, ADR 0015) e Agentes (pedidos esperando aprovação e atividade recente, com desfazer nas ações de agente).
 - **Plano de estudo:** um documento Markdown por semana, mais o roadmap, no próprio banco (ADR 0014). Os agentes escrevem com `salvar_plano`; marcar um item troca só a caixa daquela linha. O inglês do card de estudo é o mesmo carimbo do card Inglês. A sequência de estudo conta os dias com algum item marcado. Para trazer um plano de uma pasta: `go run ./cmd/board importar-plano C:\caminho` (não sobrescreve).
-- **EXP:** tarefa concluída +10, inglês +20, entregável de estudo +25, foco +1 por minuto (15, 25 ou 50). A cada 100, um nível.
+- **EXP:** tarefa concluída +10, hábito do dia +5 (o inglês é um deles), entregável de estudo +25, foco +1 por minuto (15, 25 ou 50). A cada 100, um nível.
 
 ### API
 
@@ -25,7 +25,9 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 | `POST /api/quadro/travar` | trava ou destrava todos os cards |
 | `POST /api/tarefas` | cria tarefa (com `due` vira prazo) |
 | `POST /api/tarefas/{id}/{acao}` | `concluir`, `reabrir`, `descartar`, `restaurar`, `prazo` |
+| `POST /api/habitos` | cadastra um hábito (`name`) |
 | `POST /api/habitos/{nome}` | registra ou tira um dia do hábito |
+| `POST /api/habitos/{nome}/{acao}` | `arquivar` (guarda o histórico) ou `restaurar` |
 | `POST /api/estudo` | marca ou desmarca um entregável do dia de estudo |
 | `POST /api/foco` | registra um foco terminado |
 | `POST /api/pedidos/{id}/{acao}` | `aprovar` ou `negar` um pedido de agente |

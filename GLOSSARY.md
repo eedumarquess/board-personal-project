@@ -3,7 +3,9 @@
 - **Tarefa:** algo a fazer, sem data. Estados: aberta, feita, descartada. No quadro aparece como *missão*.
 - **Pendência:** tarefa com prazo. Ganha destaque quando o prazo chega perto ou passa. No quadro aparece no card *Prazos*.
 - **Foco:** bloco cronometrado (15, 25 ou 50 min); terminar um vale EXP.
-- **Hábito:** algo diário (inglês, estudo, academia), com um registro por dia.
+- **Hábito:** algo diário (inglês, estudo, academia), com um registro por dia. Os cadastrados aparecem no card *Hábitos*; o id sai do nome ("Beber água" = `beber-agua`).
+- **Arquivar hábito:** tirar da lista sem perder os dias; cadastrar o mesmo nome traz tudo de volta.
+- **Consistência:** de todos os dias em que os hábitos da lista contavam, a porcentagem marcada. Hoje só conta depois de marcado (ADR 0015). Aparece no card *Evolução*.
 - **Sequência:** dias seguidos em que um hábito foi registrado. A de estudo conta os dias com algum entregável marcado (ou o hábito `estudo`).
 - **Dia de estudo:** o que a `semana-NN.md` pede num dia (objetivo, entregáveis, leitura, inglês). Entregáveis e leitura são marcados no arquivo; o inglês é marcado pelo carimbo do hábito.
 - **Plano:** o roadmap e as semanas de estudo, guardados no banco como documentos Markdown.
