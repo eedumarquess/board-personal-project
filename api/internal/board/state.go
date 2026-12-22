@@ -151,14 +151,14 @@ func (s *Service) studyDay(ctx context.Context, now time.Time) (*study.Day, erro
 }
 
 // studied junta os dias com estudo: o hábito "estudo" (registrado por hooks e agentes) e os dias
-// em que algum entregável foi marcado, pela data local do evento.
+// em que algum entregável foi marcado, pela data local do evento. A sequência conta o histórico
+// inteiro; para a tela vão só os últimos 30 dias.
 func (s *Service) studied(ctx context.Context, now time.Time) (Habit, error) {
-	since := now.AddDate(0, 0, -30)
-	days, err := s.q.ListHabitDays(ctx, views.ListHabitDaysParams{Habit: "estudo", Day: since.Format(time.DateOnly)})
+	days, err := s.q.ListHabitDays(ctx, views.ListHabitDaysParams{Habit: "estudo"})
 	if err != nil {
 		return Habit{}, err
 	}
-	times, err := s.q.ListEventTimes(ctx, views.ListEventTimesParams{Type: StudyItemChecked, OccurredAt: since.UTC().Format("2006-01-02T15:04:05Z")})
+	times, err := s.q.ListEventTimes(ctx, views.ListEventTimesParams{Type: StudyItemChecked})
 	if err != nil {
 		return Habit{}, err
 	}
@@ -177,7 +177,8 @@ func (s *Service) studied(ctx context.Context, now time.Time) (Habit, error) {
 		}
 	}
 	sort.Strings(days)
-	return Habit{Days: days, Streak: Streak(days, now), DoneToday: seen[now.Format(time.DateOnly)]}, nil
+	since := now.AddDate(0, 0, -30).Format(time.DateOnly)
+	return Habit{Days: days[sort.SearchStrings(days, since):], Streak: Streak(days, now), DoneToday: seen[now.Format(time.DateOnly)]}, nil
 }
 
 func (s *Service) boolState(ctx context.Context, key string) (bool, error) {
