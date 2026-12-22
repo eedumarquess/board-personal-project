@@ -361,7 +361,7 @@ function Foco({ card, actions }: BodyProps) {
     ? `focando até ${new Date(timer.end).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
     : paused
       ? "pausado"
-      : "pronto · +30 XP";
+      : `pronto · +${minutes} XP`;
 
   return (
     <div className={`foco ${running ? "rodando" : ""}`}>

@@ -302,7 +302,7 @@ func TestFocoTravaEFotos(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := estado(t, s)
-	if st.XP != XPFocus || !st.Locked || len(st.Photos) != 1 || st.Photos[0] != "gato.webp" {
+	if st.XP != 25 || !st.Locked || len(st.Photos) != 1 || st.Photos[0] != "gato.webp" {
 		t.Errorf("estado: xp=%d travado=%v fotos=%v", st.XP, st.Locked, st.Photos)
 	}
 	if st.Activity[0].Text != "travou os cards" || st.Activity[1].Text != "fechou um foco de 25 min" {

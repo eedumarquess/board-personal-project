@@ -172,7 +172,7 @@ func TestHabitoFocoEstudoTrava(t *testing.T) {
 	}
 	var st board.State
 	pedir(h, http.MethodGet, "/api/estado", "").json(t, &st)
-	if !st.English.DoneToday || !st.Locked || st.XP != board.XPHabit+board.XPFocus+board.XPStudy {
+	if !st.English.DoneToday || !st.Locked || st.XP != board.XPHabit+25+board.XPStudy {
 		t.Errorf("estado: %+v", st)
 	}
 	if r := pedir(h, http.MethodPost, "/api/foco", `{"minutes":0}`); r.Code != http.StatusBadRequest {
