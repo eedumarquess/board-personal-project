@@ -34,7 +34,22 @@ button.go { background: var(--green); }
 .xp b { font-weight: 400; color: var(--green); }
 .xpbar { width: 150px; height: 14px; background: var(--ink); box-shadow: 0 -3px var(--paper), 0 3px var(--paper), -3px 0 var(--paper), 3px 0 var(--paper); }
 .xpbar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--green) 0 8px, var(--ink) 8px 10px); transition: width .4s steps(8); }
-.tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.config { position: relative; margin-left: auto; }
+.config > button { display: flex; align-items: center; gap: 8px; }
+.config > button svg { width: 18px; height: 18px; shape-rendering: crispEdges; }
+.config-panel { position: absolute; right: 3px; top: calc(100% + 12px); z-index: 80; width: 300px; max-width: calc(100vw - 24px); max-height: calc(100vh - 110px); overflow: auto; display: flex; flex-direction: column; gap: 14px; padding: 12px; color: var(--ink); background: var(--paper); box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 10px 12px 0 rgba(27,18,38,.35); }
+.config-panel section { display: flex; flex-direction: column; gap: 8px; }
+.config-panel h3 { margin: 0; font-size: 17px; font-weight: 400; color: var(--red); }
+.config-panel button { background: #fff; }
+.config-panel small { display: block; font-size: 15px; line-height: 1.1; opacity: .65; }
+.config-panel .types, .config-panel .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.config-panel .types button { display: flex; align-items: center; gap: 8px; text-align: left; }
+.config-panel .types i { flex: none; width: 14px; height: 14px; background: var(--k); box-shadow: 0 0 0 2px var(--ink); }
+.config-panel .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding-block: 5px; }
+.switch { flex: none; position: relative; width: 36px; height: 18px; background: #cfc6ae; box-shadow: 0 0 0 2px var(--ink); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; background: var(--ink); transition: left .12s; }
+[aria-checked="true"] > .switch { background: var(--green); }
+[aria-checked="true"] > .switch::after { left: 21px; }
 
 #view { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; background-color: var(--cork); image-rendering: pixelated; }
 #view::after { content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none; border: 12px solid var(--wood); box-shadow: inset 0 0 0 4px var(--ink), inset 0 7px 0 4px rgba(27,18,38,.18); }
@@ -132,8 +147,6 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
 
 .pop-menu { position: fixed; z-index: 80; background: var(--paper); box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 10px 12px 0 rgba(27,18,38,.35); padding: 10px; display: flex; flex-direction: column; gap: 8px; width: 214px; max-height: calc(100% - 24px); overflow: auto; }
 .pop-menu input { margin: 3px; background: #fff; padding: 3px 8px; }
-.pop-menu button.type { display: flex; align-items: center; gap: 10px; text-align: left; }
-.pop-menu button.type i { width: 14px; height: 14px; background: var(--k); box-shadow: 0 0 0 2px var(--ink); }
 .swatches { display: flex; gap: 9px; flex-wrap: wrap; padding: 3px; }
 .swatches button { width: 23px; height: 23px; margin: 0; padding: 0; }
 .swatches button.on { outline: 3px solid var(--gold); outline-offset: 3px; }
@@ -184,7 +197,5 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
   #hud h1 { font-size: 23px; }
   .xpbar { width: 70px; }
   .xp span { display: none; }
-  .tools { margin: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 3px 0; scrollbar-width: none; }
-  .tools button { flex: none; }
 }
-@media (prefers-reduced-motion: reduce) { .card, .cat .sprite, .cat .sprite svg, .zzz i, .yarn, .spark, .chk input { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .card, .cat .sprite, .cat .sprite svg, .zzz i, .yarn, .spark, .chk input, .switch::after { animation: none !important; transition: none !important; } }
