@@ -15,6 +15,9 @@
 html, body, #root { margin: 0; height: 100%; }
 #root { display: flex; flex-direction: column; }
 body { overflow: hidden; background: var(--night); color: var(--ink); font: 20px/1.15 var(--px); letter-spacing: .02em; font-synthesis: none; }
+/* texto da tela não se seleciona: com seleção, o navegador arrasta o texto em vez do card */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button, .add input, .pop-menu input, .dialog { border: 0; box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
 button { cursor: pointer; background: var(--paper); margin: 3px; padding: 3px 11px; }
