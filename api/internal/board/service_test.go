@@ -232,6 +232,20 @@ func TestHabitoESequencia(t *testing.T) {
 	}
 }
 
+// A sequência do inglês não para nos 30 dias que vão para a tela.
+func TestSequenciaLongaDeIngles(t *testing.T) {
+	s := novoServico(t)
+	hoje := agora.In(s.loc)
+	for i := range 45 {
+		if err := s.LogHabit(t.Context(), eu, "ingles", hoje.AddDate(0, 0, -i).Format(time.DateOnly), true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e := estado(t, s).English; e.Streak != 45 || len(e.Days) != 31 || !e.DoneToday {
+		t.Errorf("sequência %d, %d dias na tela, hoje %v", e.Streak, len(e.Days), e.DoneToday)
+	}
+}
+
 func TestStreak(t *testing.T) {
 	hoje := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 	casos := []struct {

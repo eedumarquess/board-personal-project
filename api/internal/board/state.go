@@ -83,12 +83,14 @@ func (s *Service) State(ctx context.Context) (State, error) {
 	st.XP = max(0, xp)
 	st.Level = st.XP/XPLevel + 1
 
-	since := now.AddDate(0, 0, -30).Format(time.DateOnly)
-	days, err := s.q.ListHabitDays(ctx, views.ListHabitDaysParams{Habit: "ingles", Day: since})
+	// a sequência conta o histórico inteiro; para a tela vão só os últimos 30 dias
+	days, err := s.q.ListHabitDays(ctx, views.ListHabitDaysParams{Habit: "ingles"})
 	if err != nil {
 		return st, err
 	}
-	st.English = Habit{Days: days, Streak: Streak(days, now), DoneToday: contains(days, today)}
+	since := now.AddDate(0, 0, -30).Format(time.DateOnly)
+	first := sort.SearchStrings(days, since)
+	st.English = Habit{Days: days[first:], Streak: Streak(days, now), DoneToday: contains(days, today)}
 
 	if st.Habits, err = s.habits(ctx, now); err != nil {
 		return st, err
