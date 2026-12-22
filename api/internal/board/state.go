@@ -40,6 +40,7 @@ type State struct {
 	Tasks        []Task            `json:"tasks"`
 	English      Habit             `json:"english"`
 	Studied      Habit             `json:"studied"` // dias com estudo: entregável marcado ou hábito "estudo"
+	Habits       []TrackedHabit    `json:"habits"`  // hábitos cadastrados, na ordem do cadastro
 	Study        *study.Day        `json:"study"`
 	StudyMinutes int               `json:"studyMinutes"` // sessões de estudo registradas hoje
 	Requests     []Request         `json:"requests"`     // pedidos de agente esperando aprovação
@@ -82,13 +83,18 @@ func (s *Service) State(ctx context.Context) (State, error) {
 	st.XP = max(0, xp)
 	st.Level = st.XP/XPLevel + 1
 
-	since := now.AddDate(0, 0, -30).Format(time.DateOnly)
-	days, err := s.q.ListHabitDays(ctx, views.ListHabitDaysParams{Habit: "ingles", Day: since})
+	// a sequência conta o histórico inteiro; para a tela vão só os últimos 30 dias
+	days, err := s.q.ListHabitDays(ctx, views.ListHabitDaysParams{Habit: "ingles"})
 	if err != nil {
 		return st, err
 	}
-	st.English = Habit{Days: days, Streak: Streak(days, now), DoneToday: contains(days, today)}
+	since := now.AddDate(0, 0, -30).Format(time.DateOnly)
+	first := sort.SearchStrings(days, since)
+	st.English = Habit{Days: days[first:], Streak: Streak(days, now), DoneToday: contains(days, today)}
 
+	if st.Habits, err = s.habits(ctx, now); err != nil {
+		return st, err
+	}
 	if st.Studied, err = s.studied(ctx, now); err != nil {
 		return st, err
 	}
@@ -225,6 +231,12 @@ func (s *Service) describe(ctx context.Context, r views.RecentEventsRow) string 
 		}
 		return ""
 	}
+	habit := func() string {
+		if h, err := s.q.GetHabit(ctx, id); err == nil {
+			return "“" + h.Name + "”"
+		}
+		return id
+	}
 	var p struct {
 		Title   string `json:"title"`
 		Due     string `json:"due"`
@@ -273,9 +285,15 @@ func (s *Service) describe(ctx context.Context, r views.RecentEventsRow) string 
 		if id == "ingles" {
 			return "carimbou o inglês de " + shortDate(p.Day)
 		}
-		return "registrou " + id + " em " + shortDate(p.Day)
+		return "registrou " + habit() + " em " + shortDate(p.Day)
 	case HabitUnlogged:
-		return "desfez o registro de " + id + " em " + shortDate(p.Day)
+		return "desfez o registro de " + habit() + " em " + shortDate(p.Day)
+	case HabitCreated:
+		return "começou o hábito " + habit()
+	case HabitArchived:
+		return "tirou o hábito " + habit() + " da lista"
+	case HabitRestored:
+		return "trouxe de volta o hábito " + habit()
 	case StudySessionLogged:
 		return fmt.Sprintf("registrou %s de estudo no %s (%d %s)", duration(p.Minutes), p.Repo, p.Commits, plural(p.Commits, "commit", "commits"))
 	case RequestCreated:

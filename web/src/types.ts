@@ -1,6 +1,6 @@
 // Formas devolvidas pela API (ver api/internal/board).
 
-export type CardType = "missoes" | "prazos" | "nota" | "foto" | "estudo" | "ingles" | "foco" | "agentes";
+export type CardType = "missoes" | "prazos" | "nota" | "foto" | "estudo" | "ingles" | "foco" | "agentes" | "habitos" | "evolucao";
 
 export interface Card {
   id: string;
@@ -46,6 +46,14 @@ export interface Habit {
   doneToday: boolean;
 }
 
+/** Hábito cadastrado no card Hábitos. */
+export interface TrackedHabit extends Habit {
+  id: string;
+  name: string;
+  /** Primeiro dia que conta. Em `days` vêm as últimas 26 semanas. */
+  since: string;
+}
+
 export interface Activity {
   id: string;
   actor: string;
@@ -78,6 +86,7 @@ export interface BoardState {
   tasks: Task[];
   english: Habit;
   studied: Habit;
+  habits: TrackedHabit[];
   study: StudyDay | null;
   prefs: Record<string, string>; // estado de tela salvo no banco
   activity: Activity[];

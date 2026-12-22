@@ -81,6 +81,9 @@ func TestRotasBasicas(t *testing.T) {
 		{"ação de pedido desconhecida", http.MethodPost, "/api/pedidos/x/apagar", "{}", http.StatusNotFound},
 		{"pedido que não existe", http.MethodPost, "/api/pedidos/x/aprovar", "{}", http.StatusNotFound},
 		{"desfazer evento que não existe", http.MethodPost, "/api/atividade/x/desfazer", "{}", http.StatusNotFound},
+		{"hábito sem nome", http.MethodPost, "/api/habitos", `{"name":" "}`, http.StatusBadRequest},
+		{"hábito que não existe", http.MethodPost, "/api/habitos/nada/arquivar", "{}", http.StatusNotFound},
+		{"ação de hábito desconhecida", http.MethodPost, "/api/habitos/ingles/voar", "{}", http.StatusNotFound},
 		{"foto fora da pasta", http.MethodGet, "/api/fotos/..%2Fb.db", "", http.StatusNotFound},
 	}
 	for _, tt := range tests {
@@ -187,6 +190,25 @@ func TestHabitoFocoEstudoTrava(t *testing.T) {
 	}
 	if r := pedir(h, http.MethodPost, "/api/foco", `{"minutes":0}`); r.Code != http.StatusBadRequest {
 		t.Errorf("foco inválido: %d", r.Code)
+	}
+}
+
+func TestHabitoCadastrado(t *testing.T) {
+	h, _ := servidor(t)
+	r := pedir(h, http.MethodPost, "/api/habitos", `{"name":"Beber água"}`)
+	var criado struct{ ID string }
+	r.json(t, &criado)
+	if r.Code != http.StatusCreated || criado.ID != "beber-agua" {
+		t.Fatalf("criar: %d %s", r.Code, r.Body)
+	}
+	pedir(h, http.MethodPost, "/api/habitos/beber-agua", `{"day":"2026-12-17","logged":true}`)
+	var st board.State
+	pedir(h, http.MethodGet, "/api/estado", "").json(t, &st)
+	if len(st.Habits) != 1 || st.Habits[0].Streak != 1 || st.Habits[0].DoneToday {
+		t.Errorf("hábitos: %+v", st.Habits)
+	}
+	if r = pedir(h, http.MethodPost, "/api/habitos/beber-agua/arquivar", `{}`); r.Code != http.StatusNoContent {
+		t.Errorf("arquivar: %d %s", r.Code, r.Body)
 	}
 }
 

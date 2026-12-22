@@ -338,6 +338,37 @@ export function useBoard(api: Api) {
         );
       },
 
+      addHabit(name: string, at: string) {
+        let id = "";
+        return run(
+          "criar hábito",
+          async () => {
+            id = (await api.createHabit(name)).id;
+          },
+          () => api.habitAction(id, "arquivar"),
+          () => api.habitAction(id, "restaurar"),
+          at,
+        );
+      },
+
+      /** Marca ou desmarca um dia de um hábito cadastrado. */
+      habit(id: string, day: string, logged: boolean, at: string) {
+        return run(
+          logged ? "marcar hábito" : "desmarcar hábito",
+          () => api.habit(id, day, logged),
+          () => api.habit(id, day, !logged),
+          undefined,
+          at,
+        );
+      },
+
+      /** Tira o hábito da lista; os dias marcados ficam guardados. */
+      removeHabit(id: string) {
+        return run("tirar hábito", () => api.habitAction(id, "arquivar"), () => api.habitAction(id, "restaurar")).then(() => {
+          if (!ref.current?.habits.some((h) => h.id === id)) notify("Hábito fora da lista, histórico guardado", true);
+        });
+      },
+
       study(week: string, day: string, item: string, checked: boolean, at: string) {
         return run(
           checked ? "marcar entregável" : "desmarcar entregável",

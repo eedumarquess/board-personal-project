@@ -36,7 +36,9 @@ func New(svc *board.Service, ph photos.Dir) http.Handler {
 	mux.HandleFunc("POST /api/quadro/travar", a.lock)
 	mux.HandleFunc("POST /api/tarefas", a.createTask)
 	mux.HandleFunc("POST /api/tarefas/{id}/{acao}", a.taskAction)
+	mux.HandleFunc("POST /api/habitos", a.createHabit)
 	mux.HandleFunc("POST /api/habitos/{nome}", a.habit)
+	mux.HandleFunc("POST /api/habitos/{nome}/{acao}", a.habitAction)
 	mux.HandleFunc("POST /api/estudo", a.study)
 	mux.HandleFunc("POST /api/preferencias/{chave}", a.preference)
 	mux.HandleFunc("POST /api/foco", a.focus)
@@ -226,6 +228,37 @@ func (a *api) study(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.svc.CheckStudy(r.Context(), meta(r), in.Week, in.Day, in.Item, in.Checked); err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) createHabit(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	id, err := a.svc.CreateHabit(r.Context(), meta(r), in.Name)
+	if err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]string{"id": id})
+}
+
+func (a *api) habitAction(w http.ResponseWriter, r *http.Request) {
+	if !decode(w, r, &struct{}{}) {
+		return
+	}
+	archived := map[string]*bool{"arquivar": ptr(true), "restaurar": ptr(false)}[r.PathValue("acao")]
+	if archived == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if err := a.svc.ArchiveHabit(r.Context(), meta(r), r.PathValue("nome"), *archived); err != nil {
 		a.fail(w, r, err, nil)
 		return
 	}

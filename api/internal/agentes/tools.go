@@ -33,7 +33,7 @@ type criarIn struct {
 }
 
 type habitoIn struct {
-	Nome string `json:"nome" jsonschema:"ingles, estudo ou outro nome curto em minúsculas"`
+	Nome string `json:"nome" jsonschema:"ingles, estudo ou o nome de um dos habitos de hoje"`
 	Data string `json:"data,omitempty" jsonschema:"AAAA-MM-DD; padrão: hoje"`
 }
 
@@ -88,7 +88,7 @@ type tarefasOut struct {
 type habitoOut struct {
 	Nome      string `json:"nome"`
 	Data      string `json:"data"`
-	Sequencia int    `json:"sequencia,omitempty" jsonschema:"dias seguidos (para ingles e estudo)"`
+	Sequencia int    `json:"sequencia,omitempty" jsonschema:"dias seguidos"`
 }
 
 type estudoOut struct {
@@ -126,7 +126,10 @@ func register(srv *mcp.Server, svc *board.Service) {
 			}
 			out := Hoje{Hoje: st.Today, SequenciaIngles: st.English.Streak, InglesFeitoHoje: st.English.DoneToday,
 				SequenciaEstudo: st.Studied.Streak, MinutosDeEstudoHoje: st.StudyMinutes, XP: st.XP, Nivel: st.Level,
-				PrazosAtrasados: []Tarefa{}, PrazosProximos: []Tarefa{}, Tarefas: []Tarefa{}, PedidosPendentes: []Pedido{}}
+				PrazosAtrasados: []Tarefa{}, PrazosProximos: []Tarefa{}, Tarefas: []Tarefa{}, PedidosPendentes: []Pedido{}, Habitos: []Habito{}}
+			for _, h := range st.Habits {
+				out.Habitos = append(out.Habitos, Habito{Nome: h.ID, Titulo: h.Name, FeitoHoje: h.DoneToday, Sequencia: h.Streak})
+			}
 			limit := addDays(st.Today, 7)
 			for _, t := range st.Tasks {
 				switch {
@@ -256,6 +259,12 @@ func register(srv *mcp.Server, svc *board.Service) {
 				out.Sequencia = st.English.Streak
 			case "estudo":
 				out.Sequencia = st.Studied.Streak
+			default:
+				for _, h := range st.Habits {
+					if h.ID == in.Nome {
+						out.Sequencia = h.Streak
+					}
+				}
 			}
 			return nil, out, nil
 		})

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { photoUrl } from "./api";
-import { addDays, dueInfo, mmss, pawDays } from "./logic";
+import { Evolucao } from "./Evolucao";
+import { addDays, dueInfo, lastWeek, mmss, pawDays } from "./logic";
 import type { AgentRequest, BoardState, Card } from "./types";
 import type { BoardActions } from "./useBoard";
 
@@ -37,7 +38,7 @@ function Check(props: { id: string; text: string; done: boolean; onToggle: (done
   );
 }
 
-function AddForm(props: { placeholder: string; withDate?: string; onAdd: (text: string, date?: string) => void }) {
+function AddForm(props: { placeholder: string; withDate?: string; maxLength?: number; onAdd: (text: string, date?: string) => void }) {
   const [text, setText] = useState("");
   const [date, setDate] = useState(props.withDate ?? "");
   const submit = (e: FormEvent) => {
@@ -49,7 +50,7 @@ function AddForm(props: { placeholder: string; withDate?: string; onAdd: (text: 
   };
   return (
     <form className="add" onSubmit={submit}>
-      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={props.placeholder} maxLength={200} autoComplete="off" aria-label={props.placeholder} />
+      <input value={text} onChange={(e) => setText(e.target.value)} placeholder={props.placeholder} maxLength={props.maxLength ?? 200} autoComplete="off" aria-label={props.placeholder} />
       {props.withDate !== undefined && <input type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Prazo" />}
       <button aria-label="Adicionar">+</button>
     </form>
@@ -297,11 +298,63 @@ function Ingles({ card, state, actions }: BodyProps) {
           </button>
         ) : (
           <button className="go" onClick={() => void actions.english(state.today, true, card.id)}>
-            Carimbar hoje, +20 XP
+            Carimbar hoje, +5 XP
           </button>
         )}
       </div>
     </>
+  );
+}
+
+function Habitos({ card, state, actions }: BodyProps) {
+  const week = lastWeek(state.today);
+  const done = state.habits.filter((h) => h.doneToday).length;
+  return (
+    <div className="habitos">
+      <AddForm placeholder="Novo hábito" maxLength={40} onAdd={(t) => void actions.addHabit(t, card.id)} />
+      {state.habits.length ? (
+        <>
+          <div className="hab hab-topo">
+            <span>{done === state.habits.length ? "Hoje: tudo feito" : `Hoje: ${done} de ${state.habits.length}`}</span>
+            {week.map((d) => (
+              <i key={d.day} className={d.day === state.today ? "hoje" : ""} title={d.label} aria-hidden="true">
+                {d.letter}
+              </i>
+            ))}
+            <b title="Dias seguidos">dias</b>
+          </div>
+          {state.habits.map((h) => {
+            const days = new Set(h.days);
+            const today = `${card.id}-${h.id}`;
+            return (
+              <div key={h.id} className={`hab ${h.doneToday ? "feito" : ""}`}>
+                <span>
+                  <label htmlFor={today}>{h.name}</label>
+                  <button className="x" onClick={() => void actions.removeHabit(h.id)} aria-label={`Tirar ${h.name} da lista`} title="Tirar da lista (guarda o histórico)">
+                    ✕
+                  </button>
+                </span>
+                {week.map((d) => (
+                  <input
+                    key={d.day}
+                    type="checkbox"
+                    id={d.day === state.today ? today : undefined}
+                    className={d.day === state.today ? "hoje" : ""}
+                    checked={days.has(d.day)}
+                    onChange={(e) => void actions.habit(h.id, d.day, e.target.checked, card.id)}
+                    aria-label={`${h.name}, ${d.label}`}
+                    title={d.label}
+                  />
+                ))}
+                <b title={`${h.streak} ${h.streak === 1 ? "dia seguido" : "dias seguidos"}`}>{h.streak}</b>
+              </div>
+            );
+          })}
+        </>
+      ) : (
+        <p className="empty">Nenhum hábito ainda. Escreva acima algo que você quer fazer todo dia.</p>
+      )}
+    </div>
   );
 }
 
@@ -381,7 +434,7 @@ function Foco({ card, state, actions }: BodyProps) {
           Reiniciar
         </button>
       </div>
-      <div className="foco-tempos" role="group" aria-label="Duração do foco">
+      <div className="segmentos" role="group" aria-label="Duração do foco">
         {[15, 25, 50].map((m) => (
           <button
             key={m}
@@ -472,4 +525,6 @@ export const BODIES: Record<Card["type"], (p: BodyProps) => React.ReactNode> = {
   ingles: Ingles,
   foco: Foco,
   agentes: Agentes,
+  habitos: Habitos,
+  evolucao: Evolucao,
 };

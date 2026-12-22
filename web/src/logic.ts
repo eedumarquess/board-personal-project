@@ -16,6 +16,8 @@ export const TYPES: Record<CardType, { name: string; color: string }> = {
   ingles: { name: "Inglês", color: "#d4f4cf" },
   foco: { name: "Foco", color: "#ffd6de" },
   agentes: { name: "Agentes", color: "#cfe8ff" },
+  habitos: { name: "Hábitos", color: "#e6dcff" },
+  evolucao: { name: "Evolução", color: "#d4f4cf" },
 };
 
 // ---------------------------------------------------------------- câmera
@@ -117,6 +119,24 @@ export const pawDays = (today: string, days: string[]) => {
   const set = new Set(days);
   return Array.from({ length: 14 }, (_, i) => set.has(addDays(today, i - 13)));
 };
+
+export interface WeekDay {
+  day: string;
+  letter: string;
+  label: string;
+}
+
+/** Os últimos 7 dias, o último é hoje: as colunas do card Hábitos. */
+export const lastWeek = (today: string): WeekDay[] =>
+  Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(today, i - 6);
+    const date = utc(day);
+    return {
+      day,
+      letter: "DSTQQSS"[date.getUTCDay()],
+      label: date.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }),
+    };
+  });
 
 export function greeting(hour: number, name: string): string {
   const g = hour < 5 ? "Boa madrugada" : hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";

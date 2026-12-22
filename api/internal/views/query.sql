@@ -56,6 +56,18 @@ SELECT * FROM tasks
 WHERE status = 'aberta' OR (status = 'feita' AND done_at >= ?)
 ORDER BY COALESCE(due, '9999-12-31'), created_at;
 
+-- name: InsertHabit :exec
+INSERT INTO habits (id, name, created_at) VALUES (?, ?, ?);
+
+-- name: SetHabitArchived :exec
+UPDATE habits SET archived = ? WHERE id = ?;
+
+-- name: GetHabit :one
+SELECT * FROM habits WHERE id = ?;
+
+-- name: ListHabits :many
+SELECT * FROM habits WHERE archived = 0 ORDER BY rowid;
+
 -- name: AddHabitDay :exec
 INSERT INTO habit_days (habit, day) VALUES (?, ?) ON CONFLICT DO NOTHING;
 

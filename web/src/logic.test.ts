@@ -6,6 +6,7 @@ import {
   dueInfo,
   fitCamera,
   greeting,
+  lastWeek,
   level,
   mmss,
   parseCats,
@@ -68,6 +69,13 @@ test("alinhar não sobrepõe cards", () => {
 });
 
 describe("datas", () => {
+  test("a semana do card Hábitos termina hoje, mesmo virando o ano", () => {
+    const w = lastWeek("2027-01-02"); // sábado
+    expect(w.map((d) => d.letter).join("")).toBe("DSTQQSS");
+    expect([w[0].day, w[6].day]).toEqual(["2026-12-27", "2027-01-02"]);
+    expect(w[6].label).toBe("sábado, 2 de janeiro");
+  });
+
   test("soma dias atravessando o ano", () => {
     expect(addDays("2026-12-30", 3)).toBe("2027-01-02");
     expect(addDays("2027-03-01", -1)).toBe("2027-02-28");

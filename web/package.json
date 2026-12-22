@@ -13,6 +13,7 @@
   "dependencies": {
     "@fontsource/jersey-15": "^5.3.1",
     "@fontsource/patrick-hand": "^5.3.1",
+    "board": "file:..",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

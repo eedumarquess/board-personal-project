@@ -53,6 +53,13 @@ type Event struct {
 	OccurredAt     string
 }
 
+type Habit struct {
+	ID        string
+	Name      string
+	CreatedAt string
+	Archived  int64
+}
+
 type HabitDay struct {
 	Habit string
 	Day   string

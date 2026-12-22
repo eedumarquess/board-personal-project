@@ -93,6 +93,14 @@ type Atividade struct {
 	Texto  string `json:"texto"`
 }
 
+// Habito é um hábito cadastrado no quadro.
+type Habito struct {
+	Nome      string `json:"nome" jsonschema:"use este nome em registrar_habito"`
+	Titulo    string `json:"titulo"`
+	FeitoHoje bool   `json:"feitoHoje"`
+	Sequencia int    `json:"sequencia" jsonschema:"dias seguidos"`
+}
+
 // Hoje é o resumo do dia.
 type Hoje struct {
 	Hoje                string       `json:"hoje"`
@@ -101,6 +109,7 @@ type Hoje struct {
 	InglesFeitoHoje     bool         `json:"inglesFeitoHoje"`
 	SequenciaEstudo     int          `json:"sequenciaEstudo"`
 	MinutosDeEstudoHoje int          `json:"minutosDeEstudoHoje"`
+	Habitos             []Habito     `json:"habitos" jsonschema:"hábitos cadastrados pelo Eduardo"`
 	PrazosAtrasados     []Tarefa     `json:"prazosAtrasados"`
 	PrazosProximos      []Tarefa     `json:"prazosProximos" jsonschema:"vencem nos próximos 7 dias"`
 	Tarefas             []Tarefa     `json:"tarefas" jsonschema:"tarefas abertas sem prazo"`

@@ -200,6 +200,19 @@ func TestFerramentasDoDia(t *testing.T) {
 		t.Errorf("hoje depois: %v", hoje)
 	}
 
+	if _, err := a.svc.CreateHabit(t.Context(), board.Meta{Actor: events.Eduardo}, "Beber água"); err != nil {
+		t.Fatal(err)
+	}
+	if h := hoje["habitos"].([]any); len(h) != 0 {
+		t.Errorf("hábitos antes: %v", h)
+	}
+	hoje, _ = chamar(t, s, "hoje", nil)
+	agua := hoje["habitos"].([]any)[0].(map[string]any)
+	if out, msg := chamar(t, s, "registrar_habito", map[string]any{"nome": agua["nome"]}); out["sequencia"] != 1.0 {
+		t.Errorf("hábito cadastrado: %v %s", out, msg)
+	}
+	chamar(t, s, "registrar_sessao_estudo", map[string]any{"minutos": 70, "repo": "projeto-estudo", "commits": 3})
+
 	ativ, _ := chamar(t, s, "atividade_recente", map[string]any{"ator": "claude"})
 	first := ativ["atividade"].([]any)[0].(map[string]any)
 	if first["texto"] != "registrou 1h10 de estudo no projeto-estudo (3 commits)" {

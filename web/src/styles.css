@@ -130,6 +130,51 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
 .paws i { aspect-ratio: 1; border: 2px dashed rgba(27,18,38,.3); border-radius: 50%; }
 .paws i.on { border: 0; background: var(--paw) center / 100% no-repeat; transform: rotate(var(--a)); }
 .paws i.today:not(.on) { border: 3px dashed var(--red); }
+/* hábitos: uma linha por hábito, uma coluna por dia da semana que passou */
+.habitos { container-type: inline-size; }
+.hab { display: grid; grid-template-columns: minmax(0, 1fr) repeat(7, 20px) 30px; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 2px dotted var(--line); }
+.hab > span { display: flex; align-items: flex-start; }
+.hab label { flex: 1; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+.hab b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.hab i { font-style: normal; text-align: center; opacity: .6; }
+.hab i.hoje { color: var(--red); opacity: 1; }
+.hab-topo { font-size: 17px; padding: 0 0 3px; }
+.hab.feito label { opacity: .55; }
+.hab.feito b { color: #2f7d45; }
+.hab:hover .x { opacity: 1; color: var(--red); }
+.hab input { appearance: none; width: 20px; height: 20px; margin: 0; cursor: pointer; border: 2px dashed rgba(27,18,38,.35); background: transparent; }
+.hab input.hoje:not(:checked) { border: 3px solid var(--red); background: #fff; }
+.hab input:checked { border: 2px solid var(--ink); background: var(--green) var(--paw) center / 14px no-repeat; }
+@container (max-width: 330px) {
+  .hab { grid-template-columns: minmax(0, 1fr) repeat(3, 20px) 26px; }
+  .hab > :is(i, input):nth-child(-n+5) { display: none; }
+}
+@container (max-width: 215px) {
+  .hab { grid-template-columns: minmax(0, 1fr) 20px 22px; }
+  .hab > :is(i, input):not(.hoje) { display: none; }
+}
+/* evolução: abas, filtro e o gráfico num papel branco */
+.evo { container-type: inline-size; display: flex; flex-direction: column; gap: 11px; padding: 3px; }
+.evo select { width: 100%; border: 0; background: #fff; padding: 3px 6px; box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
+.evo-papel { background: #fff; padding: 10px; box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
+.evo-papel svg { display: block; width: 100%; height: auto; }
+.evo-papel text { font-size: 15px; fill: var(--ink); opacity: .7; }
+.evo-papel text.valor { font-size: 21px; opacity: 1; }
+.evo-papel p { margin: 0 0 6px; font-size: 17px; line-height: 1.1; opacity: .7; }
+.evo-chave { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 16px; }
+.evo-chave i { width: 13px; height: 13px; }
+.evo-mes { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr) 48px 38px; gap: 10px; align-items: center; padding: 5px 0; }
+.evo-mes > span { overflow-wrap: anywhere; line-height: 1.1; }
+.evo-mes b { font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.evo-mes small { font-size: 16px; text-align: right; opacity: .7; }
+.evo-barra { position: relative; height: 12px; background: #dcefe0; }
+.evo-barra i { position: absolute; inset: 0 auto 0 0; background: #3f9558; }
+.evo-barra u { position: absolute; top: -4px; bottom: -4px; width: 3px; margin-left: -1px; background: var(--ink); }
+@container (max-width: 330px) {
+  .evo-mes { grid-template-columns: minmax(0, 1fr) 48px; row-gap: 5px; }
+  .evo-mes .evo-barra { grid-row: 2; grid-column: 1 / -1; }
+  .evo-mes small { display: none; }
+}
 /* foco: visor de relógio, ação principal e seletor de duração */
 .foco { display: flex; flex-direction: column; gap: 9px; height: 100%; padding: 3px; }
 .foco-visor { flex: 1 0 92px; container-type: size; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 5px 10px 8px; background: var(--night); box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
@@ -141,10 +186,10 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
 .foco-acoes { display: flex; gap: 9px; }
 .foco-acoes button { margin: 0; }
 .foco-acoes button:first-child { flex: 1; font-size: 23px; }
-.foco-tempos { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper); box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
-.foco-tempos button { margin: 0; padding: 2px 0; background: transparent; box-shadow: none; }
-.foco-tempos button + button { border-left: 3px solid var(--ink); }
-.foco-tempos button.on { background: var(--gold); opacity: 1; }
+.segmentos { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--paper); box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); }
+.segmentos button { margin: 0; padding: 2px 0; background: transparent; box-shadow: none; }
+.segmentos button + button { border-left: 3px solid var(--ink); }
+.segmentos button.on { background: var(--gold); opacity: 1; }
 
 /* atividade dos agentes, como caixa de diálogo */
 .dialog { display: flex; gap: 9px; background: #fff; margin: 3px 3px 13px; padding: 7px 9px; }
