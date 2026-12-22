@@ -220,28 +220,36 @@ func TestFoto(t *testing.T) {
 	}
 }
 
-func TestDiario(t *testing.T) {
+func TestCadernos(t *testing.T) {
 	h, _ := servidor(t)
-	var page board.DiaryPage
-	pedir(h, "GET", "/api/diario/2026-12-18", "").json(t, &page)
+	var page board.Page
+	pedir(h, "GET", "/api/cadernos/diario/paginas/2026-12-18", "").json(t, &page)
 	if page.Version != 0 {
 		t.Errorf("página nova: %+v", page)
 	}
-	if r := pedir(h, "POST", "/api/diario/2026-12-18", `{"version":0,"content":"Dia bom"}`); r.Code != http.StatusOK {
+	if r := pedir(h, "POST", "/api/cadernos/diario/paginas/2026-12-18", `{"version":0,"content":"Dia bom"}`); r.Code != http.StatusOK {
 		t.Fatalf("salvar: %d %s", r.Code, r.Body)
 	}
-	var conflito struct{ Atual board.DiaryPage }
-	r := pedir(h, "POST", "/api/diario/2026-12-18", `{"version":0,"content":"outra aba"}`)
+	var conflito struct{ Atual board.Page }
+	r := pedir(h, "POST", "/api/cadernos/diario/paginas/2026-12-18", `{"version":0,"content":"outra aba"}`)
 	r.json(t, &conflito)
 	if r.Code != http.StatusConflict || conflito.Atual.Content != "Dia bom" || conflito.Atual.Version != 1 {
 		t.Errorf("conflito: %d %+v", r.Code, conflito)
 	}
-	var days []board.DiaryDay
-	pedir(h, "GET", "/api/diario", "").json(t, &days)
+	var days []board.PageDay
+	pedir(h, "GET", "/api/cadernos/diario/paginas", "").json(t, &days)
 	if len(days) != 1 || days[0].Preview != "Dia bom" {
 		t.Errorf("índice: %+v", days)
 	}
-	if r := pedir(h, "POST", "/api/diario/2026-12-19", `{"version":0,"content":"amanhã"}`); r.Code != http.StatusBadRequest {
+	var novo board.Notebook
+	pedir(h, "POST", "/api/cadernos", `{"name":"Ideias","color":"#8a3346"}`).json(t, &novo)
+	if r := pedir(h, "POST", "/api/cadernos/"+novo.ID+"/guardar", `{}`); r.Code != http.StatusNoContent {
+		t.Errorf("guardar: %d", r.Code)
+	}
+	if r := pedir(h, "GET", "/api/cadernos/nada/paginas", ""); r.Code != http.StatusNotFound {
+		t.Errorf("caderno que não existe: %d", r.Code)
+	}
+	if r := pedir(h, "POST", "/api/cadernos/diario/paginas/2026-12-19", `{"version":0,"content":"amanhã"}`); r.Code != http.StatusBadRequest {
 		t.Errorf("dia que não chegou: %d", r.Code)
 	}
 }

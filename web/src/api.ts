@@ -1,4 +1,4 @@
-import type { AgentRequest, BoardState, Card, DiaryDay, DiaryPage, NewCard, Task } from "./types";
+import type { AgentRequest, BoardState, Card, NewCard, Notebook, NotebookPage, PageDay, Task } from "./types";
 
 /** Erro devolvido pela API: `atual` vem nos conflitos (409) com a versão que está no servidor. */
 export class ApiError extends Error {
@@ -61,10 +61,16 @@ export function makeApi(fetcher: typeof fetch = (...a) => fetch(...a)) {
     study: (week: string, day: string, item: string, checked: boolean) =>
       call<void>("POST", "/api/estudo", { week, day, item, checked }),
     pref: (key: string, value: string) => call<void>("POST", `/api/preferencias/${encodeURIComponent(key)}`, { value }),
-    diaryDays: () => call<DiaryDay[]>("GET", "/api/diario"),
-    diaryPage: (day: string) => call<DiaryPage>("GET", `/api/diario/${encodeURIComponent(day)}`),
-    saveDiaryPage: (day: string, version: number, content: string) =>
-      call<DiaryPage>("POST", `/api/diario/${encodeURIComponent(day)}`, { version, content }),
+    createNotebook: (name: string, color: string) => call<Notebook>("POST", "/api/cadernos", { name, color }),
+    editNotebook: (id: string, name: string, color: string) =>
+      call<void>("POST", `/api/cadernos/${encodeURIComponent(id)}/editar`, { name, color }),
+    notebookAction: (id: string, acao: "guardar" | "restaurar") =>
+      call<void>("POST", `/api/cadernos/${encodeURIComponent(id)}/${acao}`, {}),
+    pages: (notebook: string) => call<PageDay[]>("GET", `/api/cadernos/${encodeURIComponent(notebook)}/paginas`),
+    page: (notebook: string, day: string) =>
+      call<NotebookPage>("GET", `/api/cadernos/${encodeURIComponent(notebook)}/paginas/${encodeURIComponent(day)}`),
+    savePage: (notebook: string, day: string, version: number, content: string) =>
+      call<NotebookPage>("POST", `/api/cadernos/${encodeURIComponent(notebook)}/paginas/${encodeURIComponent(day)}`, { version, content }),
     focus: (minutes: number) => call<void>("POST", "/api/foco", { minutes }),
     decide: (id: string, acao: "aprovar" | "negar") =>
       call<AgentRequest>("POST", `/api/pedidos/${encodeURIComponent(id)}/${acao}`, {}),

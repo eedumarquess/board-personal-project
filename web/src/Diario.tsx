@@ -1,22 +1,12 @@
 import { type CSSProperties, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { Api } from "./api";
+import { mix } from "./book";
 import { PageWriter, previewOf } from "./diary";
+import { NotebookForm } from "./Estante";
 import { addDays, addMonths, formatDay, monthDays } from "./logic";
-import { NotebookArt, PencilArt } from "./pixels";
-import type { DiaryDay } from "./types";
+import type { Notebook, PageDay } from "./types";
 
 const MAX = 20000; // o mesmo limite da API
-
-/** O caderno largado em cima do quadro: clicar abre o diário. */
-export function NotebookButton({ onOpen }: { onOpen(): void }) {
-  return (
-    <button className="caderno" onClick={onOpen} aria-label="Abrir o diário" aria-haspopup="dialog">
-      <PencilArt />
-      <NotebookArt />
-      <span aria-hidden="true">Diário</span>
-    </button>
-  );
-}
 
 const statusText = (w: PageWriter) =>
   ({
@@ -26,11 +16,23 @@ const statusText = (w: PageWriter) =>
     erro: `Ainda não salvou: ${w.error} Tentando de novo.`,
   })[w.status];
 
+interface Props {
+  api: Api;
+  notebook: Notebook;
+  today: string;
+  onEdit(name: string, color: string): void;
+  /** Tira o caderno do cabeçalho, com as páginas guardadas. */
+  onStore(): void;
+  onClose(): void;
+}
+
 /** O caderno aberto: índice à esquerda, a página do dia à direita. */
-export function Diary({ api, today, onClose }: { api: Api; today: string; onClose(): void }) {
+export function Diary({ api, notebook, today, onEdit, onStore, onClose }: Props) {
+  const { id } = notebook;
+  const [editing, setEditing] = useState(false);
   const [day, setDay] = useState(today);
   const [month, setMonth] = useState(today.slice(0, 7));
-  const [days, setDays] = useState<DiaryDay[]>([]);
+  const [days, setDays] = useState<PageDay[]>([]);
   const [writer, setWriter] = useState<PageWriter | null>(null);
   const [failed, setFailed] = useState("");
   const [attempt, retry] = useReducer((n: number) => n + 1, 0);
@@ -45,20 +47,20 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
   }, []);
 
   useEffect(() => {
-    api.diaryDays().then(setDays, () => {});
-  }, [api]);
+    api.pages(id).then(setDays, () => {});
+  }, [api, id]);
 
   // abre a página do dia
   useEffect(() => {
     let gone = false;
     setFailed("");
-    api.diaryPage(day).then(
+    api.page(id, day).then(
       (p) => {
         if (gone) return;
-        const w: PageWriter = new PageWriter(p, api.saveDiaryPage, () => {
+        const w: PageWriter = new PageWriter(p, (d, version, text) => api.savePage(id, d, version, text), () => {
           redraw();
           if (w.status !== "salvo") return;
-          const others = (list: DiaryDay[]) => list.filter((d) => d.day !== w.day);
+          const others = (list: PageDay[]) => list.filter((d) => d.day !== w.day);
           const preview = previewOf(w.text);
           setDays((list) => (preview ? [...others(list), { day: w.day, preview }].sort((a, b) => b.day.localeCompare(a.day)) : others(list)));
         });
@@ -69,7 +71,7 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
     return () => {
       gone = true;
     };
-  }, [api, day, attempt]);
+  }, [api, id, day, attempt]);
 
   useEffect(() => {
     const el = paper.current;
@@ -84,7 +86,7 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
   useEffect(() => {
     if (!page) return;
     const onHide = () => void (document.hidden && page.flush());
-    const onFocus = () => void api.diaryPage(page.day).then((p) => page.sync(p), () => {});
+    const onFocus = () => void api.page(id, page.day).then((p) => page.sync(p), () => {});
     const onLeave = (e: BeforeUnloadEvent) => {
       if (!page.dirty) return;
       void page.flush();
@@ -98,7 +100,7 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
       window.removeEventListener("focus", onFocus);
       window.removeEventListener("beforeunload", onLeave);
     };
-  }, [api, page]);
+  }, [api, id, page]);
 
   /** Vira a página, depois de gravar a atual. Se não gravou, fica nela, com o aviso embaixo. */
   const go = useCallback(
@@ -111,9 +113,14 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
     [page],
   );
 
-  const close = async () => {
+  const close = async (then?: () => void) => {
     if (page && !(await page.flush())) return;
-    dialog.current?.close();
+    const el = dialog.current;
+    if (!el?.open) return;
+    el.classList.add("fechando");
+    await Promise.allSettled(el.getAnimations().map((a) => a.finished));
+    el.close();
+    then?.();
   };
 
   const written = new Set(days.map((d) => d.day));
@@ -123,7 +130,8 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
     <dialog
       ref={dialog}
       className="diario"
-      aria-label="Diário"
+      aria-label={`Caderno ${notebook.name}`}
+      style={{ "--capa": notebook.color, "--capa-escura": mix(notebook.color, "#1b1226", 0.35) } as CSSProperties}
       onCancel={(e) => {
         e.preventDefault();
         void close();
@@ -133,7 +141,26 @@ export function Diary({ api, today, onClose }: { api: Api; today: string; onClos
     >
       <div className="livro">
         <section className="folha indice">
-          <h2>Meu diário</h2>
+          <div className="titulo">
+            <h2>{notebook.name}</h2>
+            <button aria-label="Nome e cor do caderno" aria-expanded={editing} onClick={() => setEditing(!editing)}>
+              ⋯
+            </button>
+          </div>
+          {editing && (
+            <div className="caderno-editar">
+              <NotebookForm
+                name={notebook.name}
+                color={notebook.color}
+                action="Salvar"
+                onSave={(name, color) => {
+                  setEditing(false);
+                  onEdit(name, color);
+                }}
+              />
+              <button onClick={() => void close(onStore)}>Guardar caderno</button>
+            </div>
+          )}
           <div className="diario-nav">
             <button aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))}>
               ‹

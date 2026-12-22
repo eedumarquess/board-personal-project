@@ -155,13 +155,23 @@ SELECT key, value FROM preferences;
 INSERT INTO preferences (key, value) VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
 
--- name: ListDiaryDays :many
-SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM diary WHERE content <> '' ORDER BY day DESC;
+-- name: ListNotebooks :many
+SELECT * FROM notebooks ORDER BY rowid;
 
--- name: GetDiaryPage :one
-SELECT * FROM diary WHERE day = ?;
+-- name: InsertNotebook :exec
+INSERT INTO notebooks (id, name, color) VALUES (?, ?, ?);
 
--- name: SaveDiaryPage :execrows
-INSERT INTO diary (day, content, version) VALUES (?, ?, ?)
-ON CONFLICT (day) DO UPDATE SET content = excluded.content, version = excluded.version
-WHERE diary.version = excluded.version - 1;
+-- name: UpdateNotebook :exec
+UPDATE notebooks SET name = ?, color = ?, archived = ? WHERE id = ?;
+
+-- name: ListPages :many
+SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM notebook_pages
+WHERE notebook = ? AND content <> '' ORDER BY day DESC;
+
+-- name: GetPage :one
+SELECT * FROM notebook_pages WHERE notebook = ? AND day = ?;
+
+-- name: SavePage :execrows
+INSERT INTO notebook_pages (notebook, day, content, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (notebook, day) DO UPDATE SET content = excluded.content, version = excluded.version
+WHERE notebook_pages.version = excluded.version - 1;

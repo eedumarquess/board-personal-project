@@ -1,5 +1,5 @@
 import { ApiError } from "./api";
-import type { DiaryPage } from "./types";
+import type { NotebookPage } from "./types";
 
 export type WriterStatus = "salvo" | "escrevendo" | "salvando" | "erro";
 
@@ -23,10 +23,10 @@ export class PageWriter {
   private version: number;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private running: Promise<boolean> | null = null;
-  private readonly save: (day: string, version: number, content: string) => Promise<DiaryPage>;
+  private readonly save: (day: string, version: number, content: string) => Promise<NotebookPage>;
   private readonly onChange: () => void;
 
-  constructor(page: DiaryPage, save: PageWriter["save"], onChange: () => void) {
+  constructor(page: NotebookPage, save: PageWriter["save"], onChange: () => void) {
     this.day = page.day;
     this.text = this.saved = page.content;
     this.version = page.version;
@@ -45,7 +45,7 @@ export class PageWriter {
   }
 
   /** Troca pela página que está no servidor, se não há nada por gravar aqui. */
-  sync(page: DiaryPage) {
+  sync(page: NotebookPage) {
     if (this.dirty || this.running || page.version <= this.version) return;
     this.text = this.saved = page.content;
     this.version = page.version;
@@ -70,7 +70,7 @@ export class PageWriter {
         this.saved = sent;
       } catch (err) {
         if (err instanceof ApiError && err.status === 409 && err.atual) {
-          const theirs = err.atual as DiaryPage;
+          const theirs = err.atual as NotebookPage;
           this.version = theirs.version;
           this.saved = theirs.content;
           this.text = joinPages(this.text, theirs.content);

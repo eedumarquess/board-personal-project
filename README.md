@@ -12,7 +12,7 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 - **API (Go, `api/`):** cada mudança vira um evento numa tabela só de acréscimo (`internal/events`). As tabelas de leitura (`internal/views`, geradas com sqlc) são atualizadas na mesma transação. Toda escrita leva a versão que o cliente viu: se outra aba mudou antes, a resposta é `409` com o estado atual. Criações aceitam o cabeçalho `Idempotency-Key`, então um reenvio não duplica nada.
 - **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom), os gatos e o cronômetro de foco são salvos no banco; tela estreita tem a sua câmera.
 - **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro), Hábitos (rotinas que você cadastra e marca por dia, com a última semana e a sequência), Evolução (mapa de calor, consistência por semana e mês contra mês dos hábitos, ADR 0015) e Agentes (pedidos esperando aprovação e atividade recente, com desfazer nas ações de agente).
-- **Diário:** o caderno em cima do quadro abre uma página por dia, com calendário e as últimas páginas. Grava sozinho quando a escrita para. Fica fora dos eventos e do MCP: os agentes não veem (ADR 0016).
+- **Cadernos:** pendurados na borda de cima do quadro; o primeiro é o Diário, e a vaga ao lado cria outro (até 6), com nome e cor. Cada um tem uma página por dia, com calendário e as últimas páginas, e grava sozinho quando a escrita para. Ficam fora dos eventos e do MCP: os agentes não veem (ADR 0016).
 - **Plano de estudo:** um documento Markdown por semana, mais o roadmap, no próprio banco (ADR 0014). Os agentes escrevem com `salvar_plano`; marcar um item troca só a caixa daquela linha. O inglês do card de estudo é o mesmo carimbo do card Inglês. A sequência de estudo conta os dias com algum item marcado. Para trazer um plano de uma pasta: `go run ./cmd/board importar-plano C:\caminho` (não sobrescreve).
 - **EXP:** tarefa concluída +10, hábito do dia +5 (o inglês é um deles), entregável de estudo +25, foco +1 por minuto (15, 25 ou 50). A cada 100, um nível.
 
@@ -33,9 +33,11 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 | `POST /api/foco` | registra um foco terminado |
 | `POST /api/pedidos/{id}/{acao}` | `aprovar` ou `negar` um pedido de agente |
 | `POST /api/atividade/{id}/desfazer` | desfaz uma ação de agente (se ainda for a última daquele item) |
-| `GET /api/diario` | dias do diário com texto e o começo de cada um |
-| `GET /api/diario/{dia}` | a página de um dia (`version` 0 se ainda não existe) |
-| `POST /api/diario/{dia}` | grava a página inteira (`version`, `content`) |
+| `POST /api/cadernos` | cria um caderno (`name`, `color`) |
+| `POST /api/cadernos/{id}/{acao}` | `editar` (`name`, `color`), `guardar` ou `restaurar` |
+| `GET /api/cadernos/{id}/paginas` | dias com texto e o começo de cada um |
+| `GET /api/cadernos/{id}/paginas/{dia}` | a página de um dia (`version` 0 se ainda não existe) |
+| `POST /api/cadernos/{id}/paginas/{dia}` | grava a página inteira (`version`, `content`) |
 | `GET /api/fotos/{nome}` | serve uma foto da pasta de fotos |
 
 Todo `POST` exige `Content-Type: application/json` (um formulário de outro site não consegue mandar isso sem permissão).

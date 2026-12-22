@@ -42,9 +42,11 @@ func New(svc *board.Service, ph photos.Dir) http.Handler {
 	mux.HandleFunc("POST /api/estudo", a.study)
 	mux.HandleFunc("POST /api/preferencias/{chave}", a.preference)
 	mux.HandleFunc("POST /api/foco", a.focus)
-	mux.HandleFunc("GET /api/diario", a.diary)
-	mux.HandleFunc("GET /api/diario/{dia}", a.diaryPage)
-	mux.HandleFunc("POST /api/diario/{dia}", a.saveDiaryPage)
+	mux.HandleFunc("POST /api/cadernos", a.createNotebook)
+	mux.HandleFunc("POST /api/cadernos/{id}/{acao}", a.notebookAction)
+	mux.HandleFunc("GET /api/cadernos/{id}/paginas", a.pages)
+	mux.HandleFunc("GET /api/cadernos/{id}/paginas/{dia}", a.page)
+	mux.HandleFunc("POST /api/cadernos/{id}/paginas/{dia}", a.savePage)
 	mux.HandleFunc("GET /api/fotos/{nome}", a.photo)
 	mux.HandleFunc("POST /api/pedidos/{id}/{acao}", a.decide)
 	mux.HandleFunc("POST /api/atividade/{id}/desfazer", a.undo)
@@ -296,10 +298,52 @@ func (a *api) focus(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// ---------------------------------------------------------------- diário
+// ---------------------------------------------------------------- cadernos
 
-func (a *api) diary(w http.ResponseWriter, r *http.Request) {
-	days, err := a.svc.DiaryDays(r.Context())
+type notebookReq struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+func (a *api) createNotebook(w http.ResponseWriter, r *http.Request) {
+	var in notebookReq
+	if !decode(w, r, &in) {
+		return
+	}
+	n, err := a.svc.CreateNotebook(r.Context(), in.Name, in.Color)
+	if err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	writeJSON(w, http.StatusCreated, n)
+}
+
+func (a *api) notebookAction(w http.ResponseWriter, r *http.Request) {
+	var in notebookReq
+	if !decode(w, r, &in) {
+		return
+	}
+	var err error
+	switch id := r.PathValue("id"); r.PathValue("acao") {
+	case "editar":
+		err = a.svc.EditNotebook(r.Context(), id, in.Name, in.Color)
+	case "guardar":
+		err = a.svc.ArchiveNotebook(r.Context(), id, true)
+	case "restaurar":
+		err = a.svc.ArchiveNotebook(r.Context(), id, false)
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) pages(w http.ResponseWriter, r *http.Request) {
+	days, err := a.svc.Pages(r.Context(), r.PathValue("id"))
 	if err != nil {
 		a.fail(w, r, err, nil)
 		return
@@ -307,8 +351,8 @@ func (a *api) diary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, days)
 }
 
-func (a *api) diaryPage(w http.ResponseWriter, r *http.Request) {
-	page, err := a.svc.DiaryPage(r.Context(), r.PathValue("dia"))
+func (a *api) page(w http.ResponseWriter, r *http.Request) {
+	page, err := a.svc.Page(r.Context(), r.PathValue("id"), r.PathValue("dia"))
 	if err != nil {
 		a.fail(w, r, err, nil)
 		return
@@ -316,7 +360,7 @@ func (a *api) diaryPage(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, page)
 }
 
-func (a *api) saveDiaryPage(w http.ResponseWriter, r *http.Request) {
+func (a *api) savePage(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Version int    `json:"version"`
 		Content string `json:"content"`
@@ -324,10 +368,10 @@ func (a *api) saveDiaryPage(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
-	ctx, day := r.Context(), r.PathValue("dia")
-	page, err := a.svc.SaveDiaryPage(ctx, day, in.Version, in.Content)
+	ctx, id, day := r.Context(), r.PathValue("id"), r.PathValue("dia")
+	page, err := a.svc.SavePage(ctx, id, day, in.Version, in.Content)
 	if err != nil {
-		a.fail(w, r, err, func() (any, error) { return a.svc.DiaryPage(ctx, day) })
+		a.fail(w, r, err, func() (any, error) { return a.svc.Page(ctx, id, day) })
 		return
 	}
 	writeJSON(w, http.StatusOK, page)

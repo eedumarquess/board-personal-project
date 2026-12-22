@@ -82,17 +82,6 @@ func (q *Queries) GetCard(ctx context.Context, id string) (Card, error) {
 	return i, err
 }
 
-const getDiaryPage = `-- name: GetDiaryPage :one
-SELECT day, content, version FROM diary WHERE day = ?
-`
-
-func (q *Queries) GetDiaryPage(ctx context.Context, day string) (Diary, error) {
-	row := q.db.QueryRowContext(ctx, getDiaryPage, day)
-	var i Diary
-	err := row.Scan(&i.Day, &i.Content, &i.Version)
-	return i, err
-}
-
 const getEvent = `-- name: GetEvent :one
 SELECT id, stream, version, type, payload, actor, occurred_at FROM events WHERE id = ?
 `
@@ -134,6 +123,27 @@ func (q *Queries) GetHabit(ctx context.Context, id string) (Habit, error) {
 		&i.Name,
 		&i.CreatedAt,
 		&i.Archived,
+	)
+	return i, err
+}
+
+const getPage = `-- name: GetPage :one
+SELECT notebook, day, content, version FROM notebook_pages WHERE notebook = ? AND day = ?
+`
+
+type GetPageParams struct {
+	Notebook string
+	Day      string
+}
+
+func (q *Queries) GetPage(ctx context.Context, arg GetPageParams) (NotebookPage, error) {
+	row := q.db.QueryRowContext(ctx, getPage, arg.Notebook, arg.Day)
+	var i NotebookPage
+	err := row.Scan(
+		&i.Notebook,
+		&i.Day,
+		&i.Content,
+		&i.Version,
 	)
 	return i, err
 }
@@ -290,6 +300,21 @@ type InsertHabitParams struct {
 
 func (q *Queries) InsertHabit(ctx context.Context, arg InsertHabitParams) error {
 	_, err := q.db.ExecContext(ctx, insertHabit, arg.ID, arg.Name, arg.CreatedAt)
+	return err
+}
+
+const insertNotebook = `-- name: InsertNotebook :exec
+INSERT INTO notebooks (id, name, color) VALUES (?, ?, ?)
+`
+
+type InsertNotebookParams struct {
+	ID    string
+	Name  string
+	Color string
+}
+
+func (q *Queries) InsertNotebook(ctx context.Context, arg InsertNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, insertNotebook, arg.ID, arg.Name, arg.Color)
 	return err
 }
 
@@ -469,38 +494,6 @@ func (q *Queries) ListCards(ctx context.Context) ([]Card, error) {
 	return items, nil
 }
 
-const listDiaryDays = `-- name: ListDiaryDays :many
-SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM diary WHERE content <> '' ORDER BY day DESC
-`
-
-type ListDiaryDaysRow struct {
-	Day     string
-	Preview string
-}
-
-func (q *Queries) ListDiaryDays(ctx context.Context) ([]ListDiaryDaysRow, error) {
-	rows, err := q.db.QueryContext(ctx, listDiaryDays)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListDiaryDaysRow{}
-	for rows.Next() {
-		var i ListDiaryDaysRow
-		if err := rows.Scan(&i.Day, &i.Preview); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listEventTimes = `-- name: ListEventTimes :many
 SELECT occurred_at FROM events WHERE type = ? AND occurred_at >= ? ORDER BY seq
 `
@@ -584,6 +577,71 @@ func (q *Queries) ListHabits(ctx context.Context) ([]Habit, error) {
 			&i.CreatedAt,
 			&i.Archived,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotebooks = `-- name: ListNotebooks :many
+SELECT id, name, color, archived FROM notebooks ORDER BY rowid
+`
+
+func (q *Queries) ListNotebooks(ctx context.Context) ([]Notebook, error) {
+	rows, err := q.db.QueryContext(ctx, listNotebooks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Notebook{}
+	for rows.Next() {
+		var i Notebook
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Color,
+			&i.Archived,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPages = `-- name: ListPages :many
+SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM notebook_pages
+WHERE notebook = ? AND content <> '' ORDER BY day DESC
+`
+
+type ListPagesRow struct {
+	Day     string
+	Preview string
+}
+
+func (q *Queries) ListPages(ctx context.Context, notebook string) ([]ListPagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPages, notebook)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPagesRow{}
+	for rows.Next() {
+		var i ListPagesRow
+		if err := rows.Scan(&i.Day, &i.Preview); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -962,20 +1020,26 @@ func (q *Queries) RevokeToken(ctx context.Context, arg RevokeTokenParams) (int64
 	return result.RowsAffected()
 }
 
-const saveDiaryPage = `-- name: SaveDiaryPage :execrows
-INSERT INTO diary (day, content, version) VALUES (?, ?, ?)
-ON CONFLICT (day) DO UPDATE SET content = excluded.content, version = excluded.version
-WHERE diary.version = excluded.version - 1
+const savePage = `-- name: SavePage :execrows
+INSERT INTO notebook_pages (notebook, day, content, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (notebook, day) DO UPDATE SET content = excluded.content, version = excluded.version
+WHERE notebook_pages.version = excluded.version - 1
 `
 
-type SaveDiaryPageParams struct {
-	Day     string
-	Content string
-	Version int64
+type SavePageParams struct {
+	Notebook string
+	Day      string
+	Content  string
+	Version  int64
 }
 
-func (q *Queries) SaveDiaryPage(ctx context.Context, arg SaveDiaryPageParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, saveDiaryPage, arg.Day, arg.Content, arg.Version)
+func (q *Queries) SavePage(ctx context.Context, arg SavePageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, savePage,
+		arg.Notebook,
+		arg.Day,
+		arg.Content,
+		arg.Version,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -1152,5 +1216,26 @@ type TouchTokenParams struct {
 
 func (q *Queries) TouchToken(ctx context.Context, arg TouchTokenParams) error {
 	_, err := q.db.ExecContext(ctx, touchToken, arg.LastUsedAt, arg.ID)
+	return err
+}
+
+const updateNotebook = `-- name: UpdateNotebook :exec
+UPDATE notebooks SET name = ?, color = ?, archived = ? WHERE id = ?
+`
+
+type UpdateNotebookParams struct {
+	Name     string
+	Color    string
+	Archived int64
+	ID       string
+}
+
+func (q *Queries) UpdateNotebook(ctx context.Context, arg UpdateNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, updateNotebook,
+		arg.Name,
+		arg.Color,
+		arg.Archived,
+		arg.ID,
+	)
 	return err
 }

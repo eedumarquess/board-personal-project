@@ -379,6 +379,31 @@ export function useBoard(api: Api) {
         );
       },
 
+      addNotebook(name: string, color: string) {
+        let id = "";
+        return run(
+          "criar caderno",
+          async () => {
+            id = (await api.createNotebook(name, color)).id;
+          },
+          () => api.notebookAction(id, "guardar"),
+          () => api.notebookAction(id, "restaurar"),
+        );
+      },
+
+      editNotebook(id: string, name: string, color: string) {
+        const old = ref.current?.notebooks.find((n) => n.id === id);
+        if (!old || (old.name === name && old.color === color)) return Promise.resolve();
+        return run("editar caderno", () => api.editNotebook(id, name, color), () => api.editNotebook(id, old.name, old.color));
+      },
+
+      /** Tira o caderno do cabeçalho; as páginas ficam, e criar com o mesmo nome traz de volta. */
+      storeNotebook(id: string) {
+        return run("guardar caderno", () => api.notebookAction(id, "guardar"), () => api.notebookAction(id, "restaurar")).then(() => {
+          if (!ref.current?.notebooks.some((n) => n.id === id)) notify("Caderno guardado com as páginas", true);
+        });
+      },
+
       focusDone(minutes: number, at: string) {
         return run("foco", () => api.focus(minutes), undefined, undefined, at);
       },

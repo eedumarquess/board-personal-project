@@ -2,13 +2,14 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { makeApi } from "./api";
 import { Board, type BoardHandle } from "./Board";
 import { Config } from "./Config";
-import { Diary, NotebookButton } from "./Diario";
+import { Diary } from "./Diario";
+import { COVERS, NotebookForm, Shelf } from "./Estante";
 import { COLORS, greeting, level, parseCats, tidy } from "./logic";
 import { pawUrl } from "./pixels";
 import type { CardType } from "./types";
 import { useBoard } from "./useBoard";
 
-type Menu = { kind: "config" } | { kind: "card"; id: string; rect: DOMRect } | null;
+type Menu = { kind: "config" } | { kind: "card"; id: string; rect: DOMRect } | { kind: "caderno"; rect: DOMRect } | null;
 
 const NAME = (import.meta.env.VITE_NOME as string | undefined)?.trim() ?? "";
 const CATS = parseCats(import.meta.env.VITE_GATOS as string | undefined);
@@ -18,7 +19,7 @@ export function App() {
   const api = useMemo(() => makeApi(), []);
   const { state, loadError, notice, sparks, popId, hist, actions } = useBoard(api);
   const [menu, setMenu] = useState<Menu>(null);
-  const [diary, setDiary] = useState(false);
+  const [notebookId, setNotebookId] = useState<string | null>(null);
   const [toastOn, setToastOn] = useState(false);
   const catsOn = state?.prefs.gatos !== "0";
   const board = useRef<BoardHandle>(null);
@@ -38,7 +39,7 @@ export function App() {
   // Ctrl+Z / Ctrl+Y fora dos campos de texto; Esc fecha o menu
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (diary) return; // com o caderno aberto, as teclas são dele
+      if (notebookId) return; // com o caderno aberto, as teclas são dele
       if (e.key === "Escape") setMenu(null);
       if ((e.target as HTMLElement).matches?.("input, textarea") || !(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
@@ -52,7 +53,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [actions, diary]);
+  }, [actions, notebookId]);
 
   // clicar fora fecha o painel de opções
   useEffect(() => {
@@ -73,6 +74,7 @@ export function App() {
   }
 
   const { level: lvl, inLevel } = level(state.xp);
+  const notebook = state.notebooks.find((n) => n.id === notebookId);
   const card = menu?.kind === "card" ? state.cards.find((c) => c.id === menu.id) : undefined;
 
   const addCard = (type: CardType) => {
@@ -111,11 +113,14 @@ export function App() {
           </div>
           <span>{inLevel}/100</span>
         </div>
-        <NotebookButton
-          onOpen={() => {
+        <Shelf
+          notebooks={state.notebooks}
+          adding={menu?.kind === "caderno"}
+          onOpen={(id) => {
             setMenu(null);
-            setDiary(true);
+            setNotebookId(id);
           }}
+          onAdd={(rect) => setMenu(menu?.kind === "caderno" ? null : { kind: "caderno", rect })}
         />
         <Config
           open={menu?.kind === "config"}
@@ -193,7 +198,30 @@ export function App() {
         </div>
       )}
 
-      {diary && <Diary api={api} today={state.today} onClose={() => setDiary(false)} />}
+      {menu?.kind === "caderno" && (
+        <div className="pop-menu" role="dialog" aria-label="Novo caderno" style={menuStyle(menu.rect)}>
+          <NotebookForm
+            color={COVERS.find((k) => !state.notebooks.some((n) => n.color === k)) ?? COVERS[0]}
+            action="Criar caderno"
+            onSave={(name, color) => {
+              setMenu(null);
+              void actions.addNotebook(name, color);
+            }}
+          />
+        </div>
+      )}
+
+      {notebook && (
+        <Diary
+          key={notebook.id}
+          api={api}
+          notebook={notebook}
+          today={state.today}
+          onEdit={(name, color) => void actions.editNotebook(notebook.id, name, color)}
+          onStore={() => void actions.storeNotebook(notebook.id)}
+          onClose={() => setNotebookId(null)}
+        />
+      )}
 
       <div id="toast" className={toastOn ? "show" : ""} role="status">
         {notice && (

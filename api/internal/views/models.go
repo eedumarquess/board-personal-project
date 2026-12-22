@@ -41,12 +41,6 @@ type Card struct {
 	Version int64
 }
 
-type Diary struct {
-	Day     string
-	Content string
-	Version int64
-}
-
 type Event struct {
 	Seq            int64
 	ID             string
@@ -69,6 +63,20 @@ type Habit struct {
 type HabitDay struct {
 	Habit string
 	Day   string
+}
+
+type Notebook struct {
+	ID       string
+	Name     string
+	Color    string
+	Archived int64
+}
+
+type NotebookPage struct {
+	Notebook string
+	Day      string
+	Content  string
+	Version  int64
 }
 
 type Preference struct {
