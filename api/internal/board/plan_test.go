@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eedumarquess/board-personal-project/internal/todo"
 )
@@ -103,6 +104,24 @@ func TestSequenciaDeEstudo(t *testing.T) {
 	st := estado(t, s)
 	if st.Studied.Streak != 2 || !st.Studied.DoneToday {
 		t.Fatalf("sequência: %+v", st.Studied)
+	}
+}
+
+// A sequência passa dos 30 dias, com sessões registradas e entregáveis marcados no meio do caminho.
+func TestSequenciaLongaDeEstudo(t *testing.T) {
+	s := novoPlano(t)
+	ctx := t.Context()
+	hoje := agora.In(s.loc)
+	for i := range 45 {
+		if i == 40 {
+			continue // esse dia só tem o entregável
+		}
+		must(0, s.LogHabit(ctx, eu, "estudo", hoje.AddDate(0, 0, -i).Format(time.DateOnly), true))
+	}
+	s.store.SetClock(func() time.Time { return agora.AddDate(0, 0, -40) })
+	must(0, s.CheckStudy(ctx, eu, "semana-01", "2026-12-18", "Primeiro", true))
+	if e := estado(t, s).Studied; e.Streak != 45 || len(e.Days) != 31 {
+		t.Errorf("sequência %d, %d dias na tela", e.Streak, len(e.Days))
 	}
 }
 
