@@ -2,7 +2,7 @@
 
 > 21/12/2026 a 27/12/2026 · plano fictício para o card "Estudo de hoje" funcionar sem configurar nada
 
-Aponte `BOARD_ESTUDO` (no `.env`) para a pasta do seu plano de verdade. O formato é este:
+O plano mora no banco (`board importar-plano PASTA` traz um de fora). O formato é este:
 um `## <Dia> dd/mm: título` por dia, com objetivo, entregáveis (`- [ ]`), leitura e inglês.
 
 ## Seg 21/12: conhecer o quadro

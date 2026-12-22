@@ -13,32 +13,12 @@ const NAME = (import.meta.env.VITE_NOME as string | undefined)?.trim() ?? "";
 const CATS = parseCats(import.meta.env.VITE_GATOS as string | undefined);
 const calm = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function useStoredFlag(key: string, initial: boolean) {
-  const [v, setV] = useState(() => {
-    try {
-      const s = localStorage.getItem(key);
-      return s === null ? initial : s === "1";
-    } catch {
-      return initial;
-    }
-  });
-  const set = (next: boolean) => {
-    setV(next);
-    try {
-      localStorage.setItem(key, next ? "1" : "0");
-    } catch {
-      /* sem localStorage */
-    }
-  };
-  return [v, set] as const;
-}
-
 export function App() {
   const api = useMemo(() => makeApi(), []);
   const { state, loadError, notice, sparks, popId, hist, actions } = useBoard(api);
   const [menu, setMenu] = useState<Menu>(null);
   const [toastOn, setToastOn] = useState(false);
-  const [catsOn, setCatsOn] = useStoredFlag("board-gatos", true);
+  const catsOn = state?.prefs.gatos !== "0";
   const board = useRef<BoardHandle>(null);
   const now = new Date();
 
@@ -143,7 +123,7 @@ export function App() {
             void arrange();
           }}
           onLock={(next) => void actions.setLocked(next)}
-          onCats={setCatsOn}
+          onCats={(next) => actions.pref("gatos", next ? "1" : "0")}
         />
       </header>
 

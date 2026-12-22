@@ -1,6 +1,6 @@
 # 0005. O plano de estudo continua em Markdown, num repositório git privado
 
-Status: aceito (2026-12-17).
+Status: aceito (2026-12-17). Substituído pelo 0014.
 
 ## Contexto
 

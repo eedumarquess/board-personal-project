@@ -31,6 +31,10 @@ func servidor(t *testing.T) (http.Handler, string) {
 		t.Fatal(err)
 	}
 	svc := board.New(store, board.Options{Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) }})
+	plano := "> 14/12/2026 a 20/12/2026\n## Sex 18/12: hoje\n- **Entregável:**\n  - [ ] README\n"
+	if err := svc.SaveStudyDoc(t.Context(), board.Meta{Actor: events.Sistema}, "semana-01", plano); err != nil {
+		t.Fatal(err)
+	}
 	return New(svc, photos.Dir(fotos)), fotos
 }
 
@@ -170,8 +174,14 @@ func TestHabitoFocoEstudoTrava(t *testing.T) {
 			t.Errorf("%s: %d %s", path, r.Code, r.Body)
 		}
 	}
+	if r := pedir(h, http.MethodPost, "/api/preferencias/gatos", `{"value":"0"}`); r.Code != http.StatusNoContent {
+		t.Errorf("preferência: %d %s", r.Code, r.Body)
+	}
 	var st board.State
 	pedir(h, http.MethodGet, "/api/estado", "").json(t, &st)
+	if st.Prefs["gatos"] != "0" || !st.Study.Items[0].Done {
+		t.Errorf("preferência ou estudo: %v %+v", st.Prefs, st.Study)
+	}
 	if !st.English.DoneToday || !st.Locked || st.XP != board.XPHabit+25+board.XPStudy {
 		t.Errorf("estado: %+v", st)
 	}

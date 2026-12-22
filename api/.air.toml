@@ -6,7 +6,7 @@ tmp_dir = "tmp"
 cmd = "go build -o ./tmp/board.exe ./cmd/board"
 entrypoint = ["./tmp/board.exe"]
 include_ext = ["go", "sql"]
-exclude_dir = ["tmp"]
+exclude_dir = ["tmp", "backups"]
 
 [misc]
 clean_on_exit = true

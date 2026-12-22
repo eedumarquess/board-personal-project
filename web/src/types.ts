@@ -79,7 +79,7 @@ export interface BoardState {
   english: Habit;
   studied: Habit;
   study: StudyDay | null;
-  studySync: { enabled: boolean; pending: number; errors: number };
+  prefs: Record<string, string>; // estado de tela salvo no banco
   activity: Activity[];
   requests: AgentRequest[];
   studyMinutes: number;

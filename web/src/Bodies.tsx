@@ -213,8 +213,7 @@ const studyTime = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h$
 function Estudo({ card, state, actions }: BodyProps) {
   const s = state.study;
   const streak = state.studied.streak;
-  const sync = state.studySync;
-  if (!s) return <p className="empty">Nenhum dia de estudo pela frente. Configure o plano (BOARD_ESTUDO_REPO ou BOARD_ESTUDO_DIR).</p>;
+  if (!s) return <p className="empty">Nenhum dia de estudo pela frente. Peça ao Claude para escrever a próxima semana.</p>;
   const deliverables = s.items.filter((it) => !it.kind);
   const reading = s.items.find((it) => it.kind === "leitura");
   return (
@@ -274,12 +273,6 @@ function Estudo({ card, state, actions }: BodyProps) {
           )}
         </>
       )}
-      {sync.enabled && (sync.pending > 0 || sync.errors > 0) && (
-        <p className="sync" role="status">
-          {sync.pending > 0 && `${sync.pending} ${sync.pending === 1 ? "marcação esperando" : "marcações esperando"} para ir ao plano no GitHub. `}
-          {sync.errors > 0 && `${sync.errors} não ${sync.errors === 1 ? "achou o item" : "acharam o item"} no arquivo (ele foi editado); vale o arquivo.`}
-        </p>
-      )}
     </>
   );
 }
@@ -317,12 +310,13 @@ interface Timer {
   left: number; // segundos restantes quando parado
 }
 
-function Foco({ card, actions }: BodyProps) {
+function Foco({ card, state, actions }: BodyProps) {
   const minutes = [15, 25, 50].includes(Number(card.content.minutes)) ? Number(card.content.minutes) : 25;
   const key = `board-foco-${card.id}`;
+  const saved = state.prefs[key];
   const [timer, setTimer] = useState<Timer>(() => {
     try {
-      const t = JSON.parse(localStorage.getItem(key) ?? "null") as Timer | null;
+      const t = JSON.parse(saved ?? "null") as Timer | null;
       if (t && typeof t.left === "number") return t;
     } catch {
       /* relógio salvo estragado: começa do zero */
@@ -332,11 +326,10 @@ function Foco({ card, actions }: BodyProps) {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
-    try {
-      localStorage.setItem(key, JSON.stringify(timer));
-    } catch {
-      /* sem localStorage: o relógio só não sobrevive ao recarregar */
-    }
+    const value = JSON.stringify(timer);
+    if (value !== saved) actions.pref(key, value);
+    // só grava quando o relógio daqui muda
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, timer]);
 
   const left = timer.end ? Math.max(0, Math.round((timer.end - now) / 1000)) : timer.left;

@@ -1,5 +1,5 @@
-// Package study lê o plano de estudo em Markdown (semanas/semana-NN.md), acha o dia de estudo
-// e marca entregáveis no próprio arquivo.
+// Package study entende o plano de estudo em Markdown (uma semana por documento), acha o dia de
+// estudo e marca entregáveis e leitura no próprio texto.
 //
 // Formato esperado de cada semana (o mesmo do repositório estudo-plano):
 //
@@ -54,36 +54,16 @@ type Day struct {
 	English   string `json:"english"`
 }
 
-// File é uma semana do plano: nome (semana-01.md), conteúdo e versão (o SHA do blob no GitHub).
+// File é uma semana do plano: nome (semana-01.md) e conteúdo.
 type File struct {
 	Name string
 	Data []byte
-	SHA  string
 }
 
 // Week é o nome da semana sem a extensão (semana-01).
 func (f File) Week() string { return strings.TrimSuffix(f.Name, ".md") }
 
-// Source entrega as semanas do plano.
-type Source interface {
-	Weeks(ctx context.Context) ([]File, error)
-}
-
-// Writer é uma fonte em que dá para gravar: lê uma semana fresca e grava por commit.
-type Writer interface {
-	Source
-	Week(ctx context.Context, name string) (File, error)
-	// Commit grava data no lugar da versão sha. ErrStale se o arquivo mudou desde então.
-	Commit(ctx context.Context, name string, data []byte, sha, message string) (string, error)
-}
-
-// ErrStale: o arquivo mudou desde a leitura; leia de novo e refaça a mudança.
-var ErrStale = errors.New("o arquivo mudou desde a leitura")
-
-// ErrNotFound: a semana não existe na fonte.
-var ErrNotFound = errors.New("semana não encontrada")
-
-// Dir lê as semanas de uma pasta local (só leitura).
+// Dir é uma pasta com semanas/semana-NN.md, usada para importar um plano para o banco.
 type Dir string
 
 // Weeks lê dir/semanas/semana-*.md. Pasta inexistente devolve nenhuma semana.
@@ -145,6 +125,21 @@ func Find(files []File, today time.Time) *Day {
 		}
 	}
 	return next
+}
+
+// Validate confere se o texto é uma semana que o quadro entende: período e ao menos um dia com entregáveis.
+func Validate(data []byte) error {
+	if !reRange.Match(data) {
+		return errors.New("falta a linha do período, ex.: > 28/12/2026 a 03/01/2027")
+	}
+	for _, s := range parse("", data) {
+		for _, it := range s.day.Items {
+			if it.Kind != KindReading {
+				return nil
+			}
+		}
+	}
+	return errors.New(`nenhum dia com entregáveis: use "## Seg 28/12: título", "- **Entregável:**" e itens "  - [ ] ..."`)
 }
 
 // Toggle marca ou desmarca o item do dia date (AAAA-MM-DD) e devolve o arquivo novo.

@@ -18,7 +18,6 @@ import (
 
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/photos"
-	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
@@ -43,19 +42,15 @@ type Service struct {
 	q      *views.Queries
 	loc    *time.Location
 	now    func() time.Time
-	study  study.Source // nil desliga o card de estudo
 	photos photos.Dir
 
-	nudge  chan struct{} // acorda o sincronizador do plano
-	syncMu sync.Mutex
-	reqMu  sync.Mutex // decidir pedidos, um de cada vez
+	reqMu sync.Mutex // decidir pedidos, um de cada vez
 }
 
 // Options configura o serviço.
 type Options struct {
 	Location *time.Location // fuso do "hoje"; padrão America/Sao_Paulo
 	Now      func() time.Time
-	Study    study.Source // de onde vem o plano (pasta ou GitHub); nil desliga o card de estudo
 	Photos   photos.Dir
 }
 
@@ -68,7 +63,7 @@ func New(store *events.Store, opt Options) *Service {
 		opt.Location = time.UTC
 	}
 	return &Service{store: store, q: views.New(store.DB()), loc: opt.Location, now: opt.Now,
-		study: opt.Study, photos: opt.Photos, nudge: make(chan struct{}, 1)}
+		photos: opt.Photos}
 }
 
 // ---------------------------------------------------------------- cards
@@ -422,12 +417,12 @@ func (s *Service) CheckStudy(ctx context.Context, m Meta, week, day, item string
 	if err := checkDay(day, false); err != nil {
 		return err
 	}
-	err := s.appendLatest(ctx, m, studyStream(week), func() (string, any, bool, error) {
-		cur, known, err := s.studyChecked(ctx, week, day, item)
+	return s.appendLatest(ctx, m, studyStream(week), func() (string, any, bool, error) {
+		cur, err := s.studyChecked(ctx, week, day, item)
 		if err != nil {
 			return "", nil, false, err
 		}
-		if known && cur == checked {
+		if cur == checked {
 			return "", nil, false, nil // já está como pedido
 		}
 		typ := StudyItemChecked
@@ -436,10 +431,6 @@ func (s *Service) CheckStudy(ctx context.Context, m Meta, week, day, item string
 		}
 		return typ, studyItem{Day: day, Item: item}, true, nil
 	})
-	if err == nil {
-		s.Nudge()
-	}
-	return err
 }
 
 // FocusDone registra um bloco de foco terminado.

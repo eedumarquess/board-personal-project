@@ -6,7 +6,6 @@ import { corkTexture } from "./pixels";
 import type { BoardState, Camera, Card } from "./types";
 import type { BoardActions, Spark } from "./useBoard";
 
-const CAM_KEY = "board-cam";
 
 export interface BoardHandle {
   /** Centro da tela em coordenadas do mural. */
@@ -33,9 +32,9 @@ type Drag =
   | { kind: "pinch"; d: number }
   | { kind: "move" | "size"; card: Card; el: HTMLElement; px: number; py: number; last: number; tilt: number; moved: boolean; x: number; y: number; w: number; h: number };
 
-function loadCamera(): Camera | null {
+function loadCamera(saved: string | undefined): Camera | null {
   try {
-    const c: unknown = JSON.parse(localStorage.getItem(CAM_KEY) ?? "null");
+    const c: unknown = JSON.parse(saved ?? "null");
     return validCamera(c) ? c : null;
   } catch {
     return null;
@@ -45,8 +44,12 @@ function loadCamera(): Camera | null {
 export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, onBackground, handle }: Props) {
   const view = useRef<HTMLElement>(null);
   const world = useRef<HTMLDivElement>(null);
-  const cam = useRef<Camera>(loadCamera() ?? { x: 0, y: 0, z: 1 });
-  const placed = useRef(loadCamera() !== null);
+  // a câmera fica no banco; tela estreita guarda a sua, para o celular não herdar o zoom do PC
+  const [camKey] = useState(() => (window.innerWidth < 700 ? "camera-celular" : "camera"));
+  const [initial] = useState(() => loadCamera(state.prefs[camKey]));
+  const cam = useRef<Camera>(initial ?? { x: 0, y: 0, z: 1 });
+  const placed = useRef(initial !== null);
+  const saving = useRef(0);
   const drag = useRef<Drag | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const stateRef = useRef(state);
@@ -64,12 +67,10 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
       view.current.style.backgroundSize = `${256 * c.z}px`;
       view.current.style.backgroundPosition = `${c.x}px ${c.y}px`;
     }
-    try {
-      localStorage.setItem(CAM_KEY, JSON.stringify(c));
-    } catch {
-      /* sem localStorage: a câmera só não fica salva */
-    }
-  }, []);
+    // arrastar muda a câmera a cada quadro: grava só quando ela para
+    clearTimeout(saving.current);
+    saving.current = window.setTimeout(() => actions.pref(camKey, JSON.stringify(c)), 400);
+  }, [actions, camKey]);
 
   const size = () => ({ w: view.current?.clientWidth ?? 1000, h: view.current?.clientHeight ?? 700 });
   const fit = useCallback(

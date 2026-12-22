@@ -6,8 +6,7 @@
 - **Hábito:** algo diário (inglês, estudo, academia), com um registro por dia.
 - **Sequência:** dias seguidos em que um hábito foi registrado. A de estudo conta os dias com algum entregável marcado (ou o hábito `estudo`).
 - **Dia de estudo:** o que a `semana-NN.md` pede num dia (objetivo, entregáveis, leitura, inglês). Entregáveis e leitura são marcados no arquivo; o inglês é marcado pelo carimbo do hábito.
-- **Plano:** o repositório `estudo-plano`, fonte da verdade do estudo. O quadro lê dele e grava as marcações por commit.
-- **Fila do plano:** marcações feitas no quadro que ainda não viraram commit no plano.
+- **Plano:** o roadmap e as semanas de estudo, guardados no banco como documentos Markdown.
 - **Card:** objeto no quadro, com tipo, posição, tamanho, ordem, cor, travamento e conteúdo.
 - **Quadro:** o mural livre onde os cards ficam.
 - **Câmera:** posição e zoom de quem está olhando o quadro; é do aparelho, não do quadro.

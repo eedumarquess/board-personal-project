@@ -58,6 +58,11 @@ type HabitDay struct {
 	Day   string
 }
 
+type Preference struct {
+	Key   string
+	Value string
+}
+
 type Request struct {
 	ID        string
 	Actor     string
@@ -78,16 +83,10 @@ type StudyCheck struct {
 	Checked int64
 }
 
-type StudyOutbox struct {
-	Seq       int64
-	EventID   string
-	Week      string
-	Day       string
-	Item      string
-	Checked   int64
-	Status    string
-	Attempts  int64
-	LastError string
+type StudyDoc struct {
+	Name    string
+	Content string
+	Version int64
 }
 
 type StudySession struct {

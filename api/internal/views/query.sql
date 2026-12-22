@@ -72,12 +72,6 @@ SELECT count(*) FROM habit_days WHERE habit = ? AND day = ?;
 INSERT INTO study_checks (week, day, item, checked) VALUES (?, ?, ?, ?)
 ON CONFLICT (week, day, item) DO UPDATE SET checked = excluded.checked;
 
--- name: ListStudyChecks :many
-SELECT item, checked FROM study_checks WHERE week = ? AND day = ?;
-
--- name: GetStudyCheck :one
-SELECT checked FROM study_checks WHERE week = ? AND day = ? AND item = ?;
-
 -- name: SetState :exec
 INSERT INTO board_state (key, value) VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
@@ -89,25 +83,6 @@ SELECT value FROM board_state WHERE key = ?;
 SELECT id, stream, version, type, payload, actor, occurred_at FROM events
 WHERE type NOT IN ('CardMoved', 'CardResized', 'CardRaised', 'CardContentChanged', 'CardRecolored', 'CardRenamed', 'CardPinned')
 ORDER BY seq DESC LIMIT ?;
-
--- name: EnqueueStudySync :exec
-INSERT INTO study_outbox (event_id, week, day, item, checked) VALUES (?, ?, ?, ?, ?)
-ON CONFLICT (event_id) DO NOTHING;
-
--- name: ListStudySync :many
-SELECT * FROM study_outbox WHERE status = 'pendente' ORDER BY seq LIMIT ?;
-
--- name: DeleteStudySync :exec
-DELETE FROM study_outbox WHERE seq = ?;
-
--- name: FailStudySync :exec
-UPDATE study_outbox SET status = ?, attempts = attempts + 1, last_error = ? WHERE seq = ?;
-
--- name: CountStudySync :many
-SELECT status, COUNT(*) AS n FROM study_outbox GROUP BY status;
-
--- name: ListStudyOverlay :many
-SELECT item, checked FROM study_outbox WHERE status = 'pendente' AND week = ? AND day = ? ORDER BY seq;
 
 -- name: ListEventTimes :many
 SELECT occurred_at FROM events WHERE type = ? AND occurred_at >= ? ORDER BY seq;
@@ -147,3 +122,23 @@ SELECT CAST(COALESCE(SUM(minutes), 0) AS INTEGER) AS minutes FROM study_sessions
 
 -- name: GetEvent :one
 SELECT id, stream, version, type, payload, actor, occurred_at FROM events WHERE id = ?;
+
+-- name: ListAllStudyChecks :many
+SELECT week, day, item, checked FROM study_checks ORDER BY week, day, item;
+
+-- name: ListStudyDocs :many
+SELECT name, content FROM study_docs ORDER BY name;
+
+-- name: GetStudyDoc :one
+SELECT content FROM study_docs WHERE name = ?;
+
+-- name: SaveStudyDoc :exec
+INSERT INTO study_docs (name, content, version) VALUES (?, ?, ?)
+ON CONFLICT (name) DO UPDATE SET content = excluded.content, version = excluded.version;
+
+-- name: ListPreferences :many
+SELECT key, value FROM preferences;
+
+-- name: SetPreference :exec
+INSERT INTO preferences (key, value) VALUES (?, ?)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value;

@@ -22,7 +22,6 @@ if (existsSync(file)) {
 
 // Nomes do compose traduzidos para os que a API e o Vite leem. Pastas são relativas a deploy/.
 if (env.BOARD_FOTOS) env.BOARD_FOTOS_DIR ||= resolve(deploy, env.BOARD_FOTOS);
-if (env.BOARD_ESTUDO) env.BOARD_ESTUDO_DIR ||= resolve(deploy, env.BOARD_ESTUDO);
 if (env.BOARD_NOME) env.VITE_NOME ||= env.BOARD_NOME;
 if (env.BOARD_GATOS) env.VITE_GATOS ||= env.BOARD_GATOS;
 
