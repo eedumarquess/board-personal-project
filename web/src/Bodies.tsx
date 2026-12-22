@@ -102,6 +102,7 @@ function Missoes({ card, state, actions }: BodyProps) {
   const tasks = state.tasks.filter((t) => !t.due && t.status !== "descartada");
   return (
     <>
+      <AddForm placeholder="Nova missão" onAdd={(t) => void actions.addTask(t, undefined, card.id)} />
       {tasks.length ? (
         tasks.map((t) => (
           <Check
@@ -114,9 +115,8 @@ function Missoes({ card, state, actions }: BodyProps) {
           />
         ))
       ) : (
-        <p className="empty">Nenhuma missão aberta. Escreva a próxima abaixo.</p>
+        <p className="empty">Nenhuma missão aberta. Escreva a próxima acima.</p>
       )}
-      <AddForm placeholder="Nova missão" onAdd={(t) => void actions.addTask(t, undefined, card.id)} />
     </>
   );
 }
@@ -127,6 +127,7 @@ function Prazos({ card, state, actions }: BodyProps) {
     .sort((a, b) => a.due.localeCompare(b.due));
   return (
     <>
+      <AddForm placeholder="Novo prazo" withDate={addDays(state.today, 1)} onAdd={(t, d) => void actions.addTask(t, d, card.id)} />
       {tasks.length ? (
         tasks.map((t) => {
           const d = dueInfo(t.due, state.today);
@@ -152,7 +153,6 @@ function Prazos({ card, state, actions }: BodyProps) {
       ) : (
         <p className="empty">Nada com data marcada.</p>
       )}
-      <AddForm placeholder="Novo prazo" withDate={addDays(state.today, 1)} onAdd={(t, d) => void actions.addTask(t, d, card.id)} />
     </>
   );
 }
@@ -355,29 +355,47 @@ function Foco({ card, actions }: BodyProps) {
   }, [timer.end, left, minutes, actions, card.id]);
 
   const reset = (m = minutes) => setTimer({ end: null, left: m * 60 });
+  const running = timer.end !== null;
+  const paused = !running && left < minutes * 60;
+  const status = timer.end
+    ? `focando até ${new Date(timer.end).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
+    : paused
+      ? "pausado"
+      : `pronto · +${minutes} XP`;
+
   return (
-    <>
-      <div className="big">{mmss(left)}</div>
-      <div className="meter">
-        <i style={{ width: `${(left / (minutes * 60)) * 100}%` }} />
+    <div className={`foco ${running ? "rodando" : ""}`}>
+      <div className="foco-visor">
+        <div className="foco-tempo" role="timer">
+          {mmss(left)}
+        </div>
+        <div className="foco-estado">{status}</div>
+        <div className="foco-barra" aria-hidden="true">
+          <i style={{ width: `${(left / (minutes * 60)) * 100}%` }} />
+        </div>
       </div>
-      <div className="center">
+      <div className="foco-acoes">
         <button
-          className={timer.end ? "on" : "go"}
+          className={running ? "on" : "go"}
           onClick={() => {
             setNow(Date.now());
             setTimer(timer.end ? { end: null, left } : { end: Date.now() + left * 1000, left });
           }}
         >
-          {timer.end ? "Pausar" : "Começar"}
-        </button>{" "}
-        <button onClick={() => reset()}>Reiniciar</button>
+          {running ? "Pausar" : paused ? "Continuar" : "Começar"}
+        </button>
+        <button onClick={() => reset()} disabled={!running && !paused}>
+          Reiniciar
+        </button>
       </div>
-      <div className="center">
+      <div className="foco-tempos" role="group" aria-label="Duração do foco">
         {[15, 25, 50].map((m) => (
           <button
             key={m}
             className={minutes === m ? "on" : ""}
+            aria-pressed={minutes === m}
+            disabled={running}
+            title={running ? "Pause para trocar a duração" : undefined}
             onClick={() => {
               if (m === minutes) return;
               reset(m);
@@ -388,7 +406,7 @@ function Foco({ card, actions }: BodyProps) {
           </button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 

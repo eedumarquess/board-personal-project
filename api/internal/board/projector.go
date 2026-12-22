@@ -146,8 +146,12 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 		}
 		return addXP(ctx, q, -XPStudy)
 
-	case FocusCompleted:
-		return addXP(ctx, q, XPFocus)
+	case FocusCompleted: // 1 XP por minuto focado
+		var p focusCompleted
+		if err := decode(e, &p); err != nil {
+			return err
+		}
+		return addXP(ctx, q, p.Minutes)
 
 	case StudySessionLogged:
 		var p studySession

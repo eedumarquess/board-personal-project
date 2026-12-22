@@ -119,6 +119,9 @@ export const CatSprite = ({ coat, pose }: { coat: string; pose: keyof typeof CAT
   </div>
 );
 
+const GEAR = ["...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."];
+export const GearIcon = () => <Pixels map={GEAR} pal={{ "#": "#1b1226" }} />;
+
 /** Textura de cortiça: grão desenhado uma vez num canvas pequeno e repetido. */
 export function corkTexture(): string {
   const cv = document.createElement("canvas");

@@ -13,7 +13,7 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 - **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom) fica no aparelho, em `localStorage`.
 - **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro) e Agentes (pedidos esperando aprovação e atividade recente, com desfazer nas ações de agente).
 - **Plano de estudo:** lido de um repositório (`semanas/semana-NN.md`) pela API do GitHub, com cache e ETag. Marcar um entregável ou a leitura entra numa fila e vira um commit que mexe só na caixa daquela linha (a linha de leitura ganha `[x]` na primeira vez). O inglês do card de estudo é o mesmo carimbo do card Inglês; o arquivo continua editável à mão e é a fonte da verdade (ADR 0012). A sequência de estudo conta os dias com algum entregável marcado.
-- **EXP:** tarefa concluída +10, inglês +20, entregável de estudo +25, foco +30. A cada 100, um nível.
+- **EXP:** tarefa concluída +10, inglês +20, entregável de estudo +25, foco +1 por minuto (15, 25 ou 50). A cada 100, um nível.
 
 ### API
 

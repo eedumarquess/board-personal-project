@@ -45,7 +45,6 @@ const (
 	XPTask  = 10
 	XPStudy = 25
 	XPHabit = 20
-	XPFocus = 30
 	XPLevel = 100
 )
 

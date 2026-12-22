@@ -1,12 +1,13 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { makeApi } from "./api";
 import { Board, type BoardHandle } from "./Board";
-import { COLORS, greeting, level, parseCats, tidy, TYPES } from "./logic";
+import { Config } from "./Config";
+import { COLORS, greeting, level, parseCats, tidy } from "./logic";
 import { pawUrl } from "./pixels";
 import type { CardType } from "./types";
 import { useBoard } from "./useBoard";
 
-type Menu = { kind: "add"; rect: DOMRect } | { kind: "card"; id: string; rect: DOMRect } | null;
+type Menu = { kind: "config" } | { kind: "card"; id: string; rect: DOMRect } | null;
 
 const NAME = (import.meta.env.VITE_NOME as string | undefined)?.trim() ?? "";
 const CATS = parseCats(import.meta.env.VITE_GATOS as string | undefined);
@@ -70,6 +71,16 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [actions]);
 
+  // clicar fora fecha o painel de opções
+  useEffect(() => {
+    if (menu?.kind !== "config") return;
+    const outside = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest?.(".config")) setMenu(null);
+    };
+    window.addEventListener("pointerdown", outside, true);
+    return () => window.removeEventListener("pointerdown", outside, true);
+  }, [menu]);
+
   if (!state) {
     return (
       <div className="loading">
@@ -117,26 +128,23 @@ export function App() {
           </div>
           <span>{inLevel}/100</span>
         </div>
-        <div className="tools">
-          <button className="go" onClick={(e) => setMenu({ kind: "add", rect: e.currentTarget.getBoundingClientRect() })}>
-            + Card
-          </button>
-          <button onClick={() => void actions.undo()} disabled={!hist.canUndo} title="Ctrl+Z">
-            Desfazer
-          </button>
-          <button onClick={() => void actions.redo()} disabled={!hist.canRedo} title="Ctrl+Y">
-            Refazer
-          </button>
-          <button onClick={() => void arrange()} disabled={state.locked}>
-            Alinhar cards
-          </button>
-          <button className={state.locked ? "on" : ""} onClick={() => void actions.setLocked(!state.locked)}>
-            {state.locked ? "Destravar cards" : "Travar cards"}
-          </button>
-          <button className={catsOn ? "on" : ""} onClick={() => setCatsOn(!catsOn)} aria-pressed={catsOn}>
-            Gatos
-          </button>
-        </div>
+        <Config
+          open={menu?.kind === "config"}
+          locked={state.locked}
+          cats={catsOn}
+          canUndo={hist.canUndo}
+          canRedo={hist.canRedo}
+          onToggle={() => setMenu(menu?.kind === "config" ? null : { kind: "config" })}
+          onAdd={addCard}
+          onUndo={() => void actions.undo()}
+          onRedo={() => void actions.redo()}
+          onArrange={() => {
+            setMenu(null);
+            void arrange();
+          }}
+          onLock={(next) => void actions.setLocked(next)}
+          onCats={setCatsOn}
+        />
       </header>
 
       <Board
@@ -150,17 +158,6 @@ export function App() {
         onCardMenu={(id, rect) => setMenu({ kind: "card", id, rect })}
         onBackground={() => setMenu(null)}
       />
-
-      {menu?.kind === "add" && (
-        <div className="pop-menu" style={menuStyle(menu.rect)}>
-          {(Object.keys(TYPES) as CardType[]).map((type) => (
-            <button key={type} className="type" onClick={() => addCard(type)}>
-              <i style={{ "--k": TYPES[type].color } as CSSProperties} />
-              {TYPES[type].name}
-            </button>
-          ))}
-        </div>
-      )}
 
       {menu?.kind === "card" && card && (
         <div className="pop-menu" style={menuStyle(menu.rect)}>
