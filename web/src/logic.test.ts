@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   addDays,
   catLines,
+  catMove,
   dueInfo,
   fitCamera,
   greeting,
@@ -129,6 +130,14 @@ describe("gatos", () => {
   test("configuração vazia ou ruim usa os padrões", () => {
     expect(parseCats(undefined)).toHaveLength(2);
     expect(parseCats("Tom:azul")).toEqual(parseCats(""));
+  });
+
+  test("o sorteio escolhe o que o gato faz", () => {
+    expect([0, 0.4, 0.6, 0.75, 0.99].map((r) => catMove(r))).toEqual(["pular", "andar", "lamber", "visitar", "dormir"]);
+  });
+
+  test("de noite o gato dorme mais", () => {
+    expect([catMove(0.3, true), catMove(0.5, true)]).toEqual(["dormir", "pular"]);
   });
 
   test("falas olham o quadro", () => {

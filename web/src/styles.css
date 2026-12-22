@@ -139,9 +139,31 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
 .swatches button.on { outline: 3px solid var(--gold); outline-offset: 3px; }
 
 .cat { position: absolute; width: 64px; height: 52px; cursor: grab; touch-action: none; z-index: 1000000; user-select: none; }
-.cat svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; filter: drop-shadow(3px 3px 0 rgba(27,18,38,.35)); animation: breathe 1.6s steps(2) infinite; transform-origin: 50% 100%; }
-.cat.flip svg { scale: -1 1; }
+.cat .sprite { position: relative; width: 100%; height: 100%; animation: breathe 1.6s steps(2) infinite; transform-origin: 50% 100%; --swap: 2.4s; }
+.cat .sprite svg { position: absolute; inset: 0; width: 100%; height: 100%; shape-rendering: crispEdges; filter: drop-shadow(3px 3px 0 rgba(27,18,38,.35)); }
+.cat .sprite svg + svg { opacity: 0; animation: frame-b var(--swap) steps(1) infinite; }
+.cat .sprite svg:first-child:not(:only-child) { animation: frame-a var(--swap) steps(1) infinite; }
+.cat[data-flip="true"] .sprite { scale: -1 1; }
+.cat.andando .sprite { --swap: .32s; }
+.cat.dormindo .sprite { animation-duration: 3.2s; }
+.cat.brincando .sprite { --swap: .24s; animation: pounce .65s ease-in-out infinite; }
+.cat.lambendo .sprite { --swap: .5s; }
+.cat.esticando .sprite { animation: stretch 1.6s ease-in-out; }
+.cat.carinho .sprite { --swap: .9s; animation: purr .18s linear infinite; }
+@keyframes stretch { 40%, 70% { transform: scale(1.18, .9); } }
+@keyframes purr { 50% { transform: translateX(1px); } }
 @keyframes breathe { 50% { transform: scaleY(.94); } }
+@keyframes frame-a { 50% { opacity: 0; } }
+@keyframes frame-b { 50% { opacity: 1; } }
+@keyframes pounce { 30% { translate: 0 -22px; rotate: -12deg; } 60% { translate: 0 0; rotate: 0deg; } 80% { translate: 0 -8px; rotate: 10deg; } }
+.zzz { position: absolute; left: 4px; top: -6px; pointer-events: none; }
+.zzz i { position: absolute; font-style: normal; font-size: 18px; line-height: 1; color: #fff; text-shadow: 2px 2px 0 var(--ink); opacity: 0; animation: snore 2.4s linear infinite; }
+.zzz i:nth-child(2) { animation-delay: .8s; }
+.zzz i:nth-child(3) { animation-delay: 1.6s; }
+.hearts i { color: var(--red); text-shadow: 2px 2px 0 #fff; }
+@keyframes snore { 15% { opacity: 1; } to { translate: 18px -30px; opacity: 0; } }
+.yarn { position: absolute; right: -16px; bottom: 0; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); background: repeating-linear-gradient(45deg, var(--red) 0 3px, #fff 3px 5px); pointer-events: none; animation: roll .8s ease-in-out infinite alternate; }
+@keyframes roll { to { translate: 22px -8px; rotate: 300deg; } }
 .cat > b { font-weight: 400; position: absolute; left: 50%; bottom: -17px; transform: translateX(-50%); font-size: 16px; line-height: 1.2; color: #fff; background: var(--ink); padding: 0 6px; opacity: 0; }
 .cat:hover > b, .cat:focus-visible > b { opacity: 1; }
 .bubble b { font-weight: 400; display: block; color: var(--red); }
@@ -165,4 +187,4 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
   .tools { margin: 0; width: 100%; flex-wrap: nowrap; overflow-x: auto; padding: 3px 0; scrollbar-width: none; }
   .tools button { flex: none; }
 }
-@media (prefers-reduced-motion: reduce) { .card, .cat svg, .spark, .chk input { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .card, .cat .sprite, .cat .sprite svg, .zzz i, .yarn, .spark, .chk input { animation: none !important; transition: none !important; } }
