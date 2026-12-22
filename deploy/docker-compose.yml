@@ -9,6 +9,8 @@ services:
       BOARD_DB: /data/board.db
       BOARD_FOTOS_DIR: /fotos
       BOARD_TZ: ${BOARD_TZ:-America/Sao_Paulo}
+      BOARD_SPOTIFY_CLIENT_ID: ${BOARD_SPOTIFY_CLIENT_ID:-}
+      BOARD_SPOTIFY_REDIRECT: ${BOARD_SPOTIFY_REDIRECT:-http://127.0.0.1:${BOARD_PORT:-8090}/api/spotify/volta}
     volumes:
       - board-data:/data
       - ${BOARD_FOTOS:-../fotos}:/fotos:ro

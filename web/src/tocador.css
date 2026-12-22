@@ -1,0 +1,117 @@
+/* Card Tocador, portado do mockup aprovado (06-pessoal/board/mockup/tocador.html).
+   O card é o próprio aparelho: brilho em cima, sombra embaixo. O arranjo muda com o tamanho do card. */
+.t-tocador::before { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 4px 4px 0 rgba(255,255,255,.45), inset -4px -4px 0 rgba(27,18,38,.18); }
+.t-tocador .body { padding: 4px 15px 16px; overflow: hidden; }
+.toc { --box: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink); container: toc / size; height: 100%; user-select: none; }
+.toc svg { display: block; shape-rendering: crispEdges; }
+.toc .spot svg { shape-rendering: auto; }
+.toc button { margin: 0; }
+.toc-in { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 3px; }
+
+.toc-visor { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 7px 10px 9px; color: #c9b8ff; background: var(--night); box-shadow: var(--box), inset 0 4px 0 rgba(0,0,0,.28); overflow: hidden; }
+.toc-status { flex: none; display: flex; align-items: center; gap: 8px; font-size: 17px; line-height: 1.15; white-space: nowrap; }
+.toc-status .onde { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.toc-status > svg { width: 14px; height: 14px; flex: none; }
+.spot { flex: none; display: block; width: 22px; height: 22px; }
+.toc-agora { flex: 1; min-height: 0; display: flex; align-items: center; gap: 12px; }
+/* a capa aparece inteira, sem nada por cima e com o canto que o Spotify pede */
+.toc-capa { flex: none; width: var(--capa, 56px); height: var(--capa, 56px); object-fit: contain; border-radius: 4px; display: block; }
+.toc-info { flex: 1; min-width: 0; line-height: 1.05; }
+.toc-tit { overflow: hidden; white-space: nowrap; font-size: 25px; color: var(--gold); }
+.toc-tit span { display: inline-block; }
+.toc-tit.corre span { animation: toc-corre var(--t, 7s) linear infinite alternate; }
+@keyframes toc-corre { 0%, 18% { transform: none; } 82%, 100% { transform: translateX(var(--d)); } }
+.toc-art { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.toc .toc-aqui { margin: 6px 3px 3px; padding: 0 9px; font-size: 18px; color: var(--ink); background: var(--green); }
+.toc-art:has(+ .toc-aqui) { display: none; }
+.toc-eq { display: none; flex: none; align-items: flex-end; gap: 3px; height: 26px; }
+.toc-eq i { flex: 1; height: 100%; background: repeating-linear-gradient(0deg, var(--green) 0 4px, transparent 4px 6px); clip-path: inset(calc(100% - 4px) 0 0 0); }
+.tocando .toc-eq i { animation: toc-eq var(--v) steps(4) infinite alternate; animation-delay: var(--a); }
+@keyframes toc-eq { from { clip-path: inset(84% 0 0 0); } to { clip-path: inset(var(--alto) 0 0 0); } }
+.toc-tempo { flex: none; display: flex; align-items: center; gap: 9px; font-size: 17px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+.toc input[type="range"] { appearance: none; flex: 1; min-width: 0; width: 100%; height: 20px; margin: 0; cursor: pointer;
+  background: linear-gradient(90deg, var(--on, var(--green)) var(--p, 0%), var(--off, rgba(255,255,255,.18)) 0) center / 100% 8px no-repeat; }
+.toc input[type="range"]:disabled { opacity: .45; cursor: default; }
+.toc input[type="range"]::-webkit-slider-thumb { appearance: none; width: 8px; height: 18px; border: 0; background: var(--thumb, var(--paper)); }
+.toc input[type="range"]::-moz-range-thumb { width: 8px; height: 18px; border: 0; border-radius: 0; background: var(--thumb, var(--paper)); }
+
+/* volume e avisos, por cima do pé do visor */
+.toc-barra { position: absolute; inset: auto 0 0; padding: 8px 12px 10px; display: flex; align-items: center; gap: 10px; line-height: 1.1; color: var(--ink); background: var(--gold); }
+.toc-barra svg { flex: none; width: 18px; height: 18px; }
+.toc-barra i { flex: 1; height: 14px; background: repeating-linear-gradient(90deg, var(--ink) 0 6px, transparent 6px 9px); clip-path: inset(0 calc(100% - var(--p)) 0 0); }
+
+.toc-lista { flex: 1; min-height: 0; overflow: auto; margin: 0 -10px -9px; padding: 0; list-style: none; scrollbar-width: thin; scrollbar-color: #c9b8ff transparent; }
+.toc .toc-lista button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 5px 10px; text-align: left; color: var(--paper); background: none; box-shadow: none; }
+.toc .toc-lista button:active { transform: none; }
+.toc-lista button:hover { background: rgba(255,255,255,.1); }
+.toc-lista button span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.toc-lista button small { font-size: 17px; opacity: .75; }
+.toc .toc-lista .atual { color: var(--green); }
+.toc .toc-lista .sel { background: var(--gold); color: var(--ink); }
+.toc-lista button:focus-visible { outline-offset: -3px; }
+
+.toc-aviso { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 11px; text-align: center; color: var(--paper); }
+.toc-aviso p { margin: 0; max-width: 100%; overflow-wrap: anywhere; }
+.toc-aviso button { color: var(--ink); background: var(--green); }
+
+/* botões em linha: tamanhos médio e pequeno */
+.toc-botoes { flex: none; display: flex; gap: 11px; align-items: center; }
+.toc-botoes button { flex: none; height: 36px; padding: 0 9px; display: grid; place-items: center; }
+.toc-botoes svg, .toc-roda button svg { height: 18px; width: auto; }
+.toc .toc-botoes .b-play { flex: 1 0 48px; background: var(--gold); }
+.toc .toc-botoes .b-lista.on { background: var(--green); }
+.toc .toc-botoes .vol { flex: 0 1 80px; --on: var(--ink); --off: rgba(27,18,38,.25); --thumb: var(--ink); }
+
+/* roda: tamanho grande */
+.toc-roda { display: none; position: relative; flex: none; align-self: center; width: 196px; height: 196px; touch-action: none; cursor: grab; }
+.toc-roda.girando { cursor: grabbing; }
+.toc-roda > svg { width: 100%; height: 100%; }
+.toc .toc-roda button { position: absolute; display: grid; place-items: center; width: 60px; height: 44px; padding: 0; background: none; box-shadow: none; }
+.toc-roda .n { left: 68px; top: 8px; font-size: 21px; }
+.toc-roda .o { left: 4px; top: 76px; }
+.toc-roda .l { right: 4px; top: 76px; }
+.toc-roda .s { left: 68px; bottom: 8px; }
+.toc-roda .s:not(.on) svg { opacity: .4; }
+.toc .toc-roda .meio { left: 64px; top: 64px; width: 68px; height: 68px; }
+.toc-roda .meio svg { height: 27px; }
+
+@container toc (min-height: 372px) and (min-width: 214px) {
+  .toc-in { --capa: clamp(72px, min(36cqw, 24cqh), 220px); gap: 18px; }
+  .toc-roda { display: block; }
+  .toc-botoes { display: none; }
+  .toc-eq { display: flex; }
+  .toc-visor { padding: 9px 12px 11px; }
+  .toc-art:has(+ .toc-aqui) { display: block; }
+  .toc .toc-aqui { margin-top: 9px; padding: 3px 11px; font-size: 20px; }
+}
+@container toc (min-width: 420px) and (min-height: 372px) {
+  .toc-in { flex-direction: row; align-items: center; --capa: clamp(72px, min(22cqw, 40cqh), 220px); }
+  .toc-visor { align-self: stretch; }
+}
+@container toc (max-height: 124px) {
+  .toc-status > :not(.spot), .toc-capa, .toc-tempo span, .toc .toc-aqui, .toc-art, .toc-aviso:not(.toc-fixo) p:not(:only-child) { display: none; }
+  .toc-visor { padding-block: 5px; gap: 0; }
+  .toc-status { position: absolute; right: 8px; top: 6px; z-index: 1; }
+  .toc-agora { padding-right: 30px; }
+  .toc-fixo { font-size: 15px; line-height: 1; }
+  .toc-in { gap: 11px; }
+  .toc-tempo input[type="range"] { height: 10px; }
+  .toc-botoes button { height: 28px; }
+}
+@container toc (max-width: 213px) {
+  .toc-botoes .vol, .toc-botoes .b-lista, .toc-capa { display: none; }
+}
+
+/* o gato que sobe no card quando a música toca */
+.cat.dancando .sprite { --swap: .6s; animation: dancar .6s ease-in-out infinite alternate; }
+@keyframes dancar { from { transform: rotate(-5deg); } 50% { transform: scaleY(.94); } to { transform: rotate(5deg); } }
+.zzz.notas { left: 54px; }
+.zzz.notas i { color: var(--night); text-shadow: 2px 2px 0 #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toc-tit.corre span, .tocando .toc-eq i, .cat.dancando .sprite { animation: none; }
+  .tocando .toc-eq i { clip-path: inset(var(--alto) 0 0 0); }
+  .toc-tit.corre { text-overflow: ellipsis; }
+  .toc-tit.corre span { display: inline; }
+}

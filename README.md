@@ -2,7 +2,7 @@
 
 Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de cortiça em pixel art, feito para ser usado junto com agentes (Claude Code e Hermes).
 
-**Estado:** fase 3. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 10 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo, as marcações e o estado da tela ficam no mesmo banco, copiado uma vez por dia. Os agentes (Claude Code, Hermes) usam o quadro pelo servidor MCP em `/mcp`, com token próprio; ações destrutivas viram pedidos que você aprova no card Agentes, e o que um agente fez dá para desfazer de lá.
+**Estado:** fase 3. O quadro livre funciona de ponta a ponta: arrastar, redimensionar, criar, duplicar, fixar, travar, apagar, desfazer/refazer e zoom, os 11 tipos de card e os gatos. Tudo é gravado como eventos em SQLite. O plano de estudo, as marcações e o estado da tela ficam no mesmo banco, copiado uma vez por dia. Os agentes (Claude Code, Hermes) usam o quadro pelo servidor MCP em `/mcp`, com token próprio; ações destrutivas viram pedidos que você aprova no card Agentes, e o que um agente fez dá para desfazer de lá.
 
 - Decisões: `docs/adr/`
 - Vocabulário: `GLOSSARY.md`
@@ -11,6 +11,7 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 
 - **API (Go, `api/`):** cada mudança vira um evento numa tabela só de acréscimo (`internal/events`). As tabelas de leitura (`internal/views`, geradas com sqlc) são atualizadas na mesma transação. Toda escrita leva a versão que o cliente viu: se outra aba mudou antes, a resposta é `409` com o estado atual. Criações aceitam o cabeçalho `Idempotency-Key`, então um reenvio não duplica nada.
 - **Front (React + TypeScript, `web/`):** desfazer manda o comando que compensa (reabrir, restaurar, mover de volta), porque nada é apagado no servidor. A câmera (posição e zoom), os gatos e o cronômetro de foco são salvos no banco; tela estreita tem a sua câmera.
+- **Tocador:** card que toca as suas playlists do Spotify no navegador, ou controla a música de outro aparelho (ADR 0017). Com música, um dos gatos sobe nele e dança.
 - **Cards:** Missões (tarefas sem data), Prazos (tarefas com data), Post-it, Polaroid, Estudo de hoje, Inglês (sequência de dias), Foco (cronômetro), Hábitos (rotinas que você cadastra e marca por dia, com a última semana e a sequência), Evolução (mapa de calor, consistência por semana e mês contra mês dos hábitos, ADR 0015) e Agentes (pedidos esperando aprovação e atividade recente, com desfazer nas ações de agente).
 - **Cadernos:** pendurados na borda de cima do quadro; o primeiro é o Diário, e a vaga ao lado cria outro (até 6), com nome e cor. Cada um tem uma página por dia, com calendário e as últimas páginas, e grava sozinho quando a escrita para. Ficam fora dos eventos e do MCP: os agentes não veem (ADR 0016).
 - **Plano de estudo:** um documento Markdown por semana, mais o roadmap, no próprio banco (ADR 0014). Os agentes escrevem com `salvar_plano`; marcar um item troca só a caixa daquela linha. O inglês do card de estudo é o mesmo carimbo do card Inglês. A sequência de estudo conta os dias com algum item marcado. Para trazer um plano de uma pasta: `go run ./cmd/board importar-plano C:\caminho` (não sobrescreve).
@@ -21,6 +22,9 @@ Quadro pessoal (tarefas, prazos, estudo, hábitos) em formato de mural de corti�
 | Rota | O que faz |
 |---|---|
 | `GET /api/estado` | tudo que a tela precisa (cards, tarefas, hábito, estudo do dia, atividade, fotos, EXP) |
+| `GET /api/spotify` | se o Tocador está configurado e com conta ligada |
+| `POST /api/spotify/{acao}` | `entrar` (devolve a página de login), `token` (token de acesso para a tela) ou `sair` |
+| `GET /api/spotify/volta` | para onde o Spotify manda o navegador depois do login |
 | `POST /api/cards` | cria card |
 | `POST /api/cards/{id}/{acao}` | `mover`, `redimensionar`, `elevar`, `renomear`, `cor`, `fixar`, `conteudo`, `apagar`, `restaurar` |
 | `POST /api/quadro/travar` | trava ou destrava todos os cards |
@@ -82,10 +86,23 @@ Só por variável de ambiente.
 | `BOARD_FOTOS_DIR` | `../fotos` | pasta das fotos da polaroid (só leitura) |
 | `BOARD_BACKUP_DIR` | `backups/` ao lado do banco | cópia diária do banco (ficam as 14 últimas) |
 | `BOARD_TZ` | `America/Sao_Paulo` | fuso de "hoje" |
+| `BOARD_SPOTIFY_CLIENT_ID` | vazio | app do Spotify para o card Tocador |
+| `BOARD_SPOTIFY_REDIRECT` | `http://127.0.0.1:8080/api/spotify/volta` | volta do login, cadastrada igual no Spotify (o compose usa a `BOARD_PORT`) |
+| `BOARD_SPOTIFY_FILE` | `spotify.json` ao lado do banco | login do Spotify; é segredo, fora do git e das cópias |
 | `VITE_NOME` | vazio | nome na saudação (build do front) |
 | `VITE_GATOS` | dois gatos padrão | `Nome:#cor,Nome:#cor` (build do front) |
 
 **Fotos e dados pessoais nunca entram no git.** A pasta `fotos/` está no `.gitignore` e é montada como volume. Há um exemplo do formato do plano em `deploy/estudo-exemplo/`.
+
+## Ligar o Spotify (card Tocador)
+
+Precisa de Spotify Premium.
+
+1. Em https://developer.spotify.com/dashboard, crie um app marcando **Web API** e **Web Playback SDK**. Em Redirect URIs, ponha `http://127.0.0.1:8080/api/spotify/volta` (para o `npm run dev`) e `http://127.0.0.1:8090/api/spotify/volta` (para o compose).
+2. Copie o Client ID para `BOARD_SPOTIFY_CLIENT_ID` no `deploy/.env` e reinicie. O client secret não é usado.
+3. No quadro: Opções, Tocador, **Conectar Spotify**. Faça isso no computador onde o quadro roda; o login vale para os outros aparelhos.
+
+O navegador só libera o som em `localhost` ou HTTPS. Para tocar no celular pela rede Tailscale: `tailscale serve --bg 8090` e abra o endereço `https://...ts.net` que ele mostra. Sem HTTPS, o card controla o Spotify aberto em outro aparelho. O login vence 180 dias depois; aí é só conectar de novo.
 
 ## Importar uma lista de tarefas
 

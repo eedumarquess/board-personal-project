@@ -85,6 +85,7 @@ var CardTypes = map[string]struct {
 	"agentes":  {"Agentes", 340, 310, "#cfe8ff", `{}`},
 	"habitos":  {"Hábitos", 420, 300, "#e6dcff", `{}`},
 	"evolucao": {"Evolução", 460, 365, "#d4f4cf", `{"view":"mapa"}`},
+	"tocador":  {"Tocador", 304, 530, "#5fc4b4", `{}`},
 }
 
 const (
@@ -427,6 +428,7 @@ var defaultLayout = []struct {
 	{"estudo", 40, 40, -0.6}, {"missoes", 470, 50, 0.8}, {"prazos", 830, 40, -0.8}, {"foto", 1205, 50, 3},
 	{"ingles", 475, 420, -1}, {"foco", 830, 385, 1.2}, {"agentes", 1130, 400, -0.5}, {"nota", 50, 545, -2.5},
 	{"habitos", 475, 730, 0.6}, {"evolucao", 925, 740, -0.6},
+	{"tocador", 1510, 60, -0.8},
 }
 
 // EnsureBoard monta o quadro padrão na primeira vez (ator: sistema). Seguro para rodar a cada início.

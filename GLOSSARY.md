@@ -13,6 +13,7 @@
 - **Guardar caderno:** tirar do cabeçalho sem perder as páginas; criar com o mesmo nome traz de volta.
 - **Excluir caderno:** apagar o caderno e todas as páginas, sem volta; pede o nome para confirmar.
 - **Card:** objeto no quadro, com tipo, posição, tamanho, ordem, cor, travamento e conteúdo.
+- **Tocador:** card que toca as playlists do Spotify do Eduardo, no navegador ou controlando outro aparelho (ADR 0017). Com música, um dos gatos sobe nele e dança.
 - **Quadro:** o mural livre onde os cards ficam.
 - **Câmera:** posição e zoom de quem está olhando o quadro; é do aparelho, não do quadro.
 - **XP / Nível:** pontuação calculada dos eventos.

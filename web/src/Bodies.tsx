@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { photoUrl } from "./api";
 import { Evolucao } from "./Evolucao";
 import { addDays, dueInfo, lastWeek, mmss, pawDays } from "./logic";
+import { Tocador } from "./Tocador";
 import type { AgentRequest, BoardState, Card } from "./types";
 import type { BoardActions } from "./useBoard";
 
@@ -527,4 +528,5 @@ export const BODIES: Record<Card["type"], (p: BodyProps) => React.ReactNode> = {
   agentes: Agentes,
   habitos: Habitos,
   evolucao: Evolucao,
+  tocador: Tocador,
 };

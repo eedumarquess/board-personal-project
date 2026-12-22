@@ -4,6 +4,9 @@ fotos/
 !.env.example
 *.db
 *.db-*
+spotify.json
+spotify.json.tmp
+.claude/worktrees/
 node_modules/
 dist/
 bin/
