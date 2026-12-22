@@ -101,6 +101,9 @@ const STRETCH = [
   ".kk...kwwwkkkkk.",
 ];
 
+// de fone, para o card Tocador
+const phones = (map: string[]) => [map[0], ".kpkhhhhkpk.....", map[2], "hkaaawwaaakh....", "hkaeawwaeakh....", ...map.slice(5)];
+
 export const CAT_POSES = {
   sentado: [SIT, SIT_TAIL],
   andando: [WALK_A, WALK_B],
@@ -109,12 +112,13 @@ export const CAT_POSES = {
   lambendo: [LICK_A, LICK_B],
   esticando: [STRETCH],
   carinho: [happy(SIT), happy(SIT_TAIL)],
+  dancando: [phones(SIT), phones(SIT_TAIL)],
 };
 
 export const CatSprite = ({ coat, pose }: { coat: string; pose: keyof typeof CAT_POSES }) => (
   <div className="sprite">
     {CAT_POSES[pose].map((map, i) => (
-      <Pixels key={`${pose}-${i}`} map={map} pal={{ k: "#1b1226", a: coat, w: "#fff", e: "#8ccf3f", n: "#ef8fa0", p: "#f4b4bd" }} />
+      <Pixels key={`${pose}-${i}`} map={map} pal={{ k: "#1b1226", a: coat, w: "#fff", e: "#8ccf3f", n: "#ef8fa0", p: "#f4b4bd", h: "#c92f45" }} />
     ))}
   </div>
 );

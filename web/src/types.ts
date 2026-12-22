@@ -1,6 +1,6 @@
 // Formas devolvidas pela API (ver api/internal/board).
 
-export type CardType = "missoes" | "prazos" | "nota" | "foto" | "estudo" | "ingles" | "foco" | "agentes" | "habitos" | "evolucao";
+export type CardType = "missoes" | "prazos" | "nota" | "foto" | "estudo" | "ingles" | "foco" | "agentes" | "habitos" | "evolucao" | "tocador";
 
 export interface Card {
   id: string;

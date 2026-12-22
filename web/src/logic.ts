@@ -5,7 +5,27 @@ export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 2;
 export const MIN_W = 180;
 export const MIN_H = 130;
-export const COLORS = ["#f4e9d0", "#fff3a3", "#cfe8ff", "#ffd6de", "#d4f4cf", "#e6dcff", "#ffffff"];
+/** Cores de card. Todas claras o bastante para o texto escuro. */
+export const COLORS: [hex: string, name: string][] = [
+  ["#f4e9d0", "Papel"],
+  ["#fff3a3", "Amarelo"],
+  ["#cfe8ff", "Azul-claro"],
+  ["#ffd6de", "Rosa-claro"],
+  ["#d4f4cf", "Verde-claro"],
+  ["#e6dcff", "Lilás"],
+  ["#ffffff", "Branco"],
+  ["#ffd166", "Ouro"],
+  ["#ffb87a", "Laranja"],
+  ["#ff9f8f", "Coral"],
+  ["#f7a1c4", "Rosa"],
+  ["#c3a6f5", "Violeta"],
+  ["#8fb8f5", "Azul"],
+  ["#86d3ec", "Céu"],
+  ["#5fc4b4", "Turquesa"],
+  ["#a9d86e", "Limão"],
+  ["#d9b48a", "Papelão"],
+  ["#c3c7d1", "Cinza"],
+];
 
 export const TYPES: Record<CardType, { name: string; color: string }> = {
   missoes: { name: "Missões", color: "#f4e9d0" },
@@ -18,6 +38,7 @@ export const TYPES: Record<CardType, { name: string; color: string }> = {
   agentes: { name: "Agentes", color: "#cfe8ff" },
   habitos: { name: "Hábitos", color: "#e6dcff" },
   evolucao: { name: "Evolução", color: "#d4f4cf" },
+  tocador: { name: "Tocador", color: "#5fc4b4" },
 };
 
 // ---------------------------------------------------------------- câmera
@@ -173,6 +194,9 @@ export function parseCats(raw: string | undefined): CatConfig[] {
     .map(([name, coat]) => ({ name: name.trim().slice(0, 20), coat }));
   return cats.length ? cats.slice(0, 4) : fallback;
 }
+
+/** O card em que um gato sobe para dançar enquanto a música toca. */
+export const stageOf = (cards: Pick<Card, "id" | "type">[], playing: boolean) => (playing ? cards.find((c) => c.type === "tocador")?.id : undefined);
 
 export type CatMove = "pular" | "andar" | "lamber" | "visitar" | "dormir";
 

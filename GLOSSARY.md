@@ -10,6 +10,7 @@
 - **Dia de estudo:** o que a `semana-NN.md` pede num dia (objetivo, entregáveis, leitura, inglês). Entregáveis e leitura são marcados no arquivo; o inglês é marcado pelo carimbo do hábito.
 - **Plano:** o roadmap e as semanas de estudo, guardados no banco como documentos Markdown.
 - **Card:** objeto no quadro, com tipo, posição, tamanho, ordem, cor, travamento e conteúdo.
+- **Tocador:** card que toca as playlists do Spotify do Eduardo, no navegador ou controlando outro aparelho (ADR 0017). Com música, um dos gatos sobe nele e dança.
 - **Quadro:** o mural livre onde os cards ficam.
 - **Câmera:** posição e zoom de quem está olhando o quadro; é do aparelho, não do quadro.
 - **XP / Nível:** pontuação calculada dos eventos.

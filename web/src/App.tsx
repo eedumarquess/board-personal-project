@@ -75,7 +75,7 @@ export function App() {
   const addCard = (type: CardType) => {
     setMenu(null);
     const center = board.current?.center() ?? { x: 400, y: 300 };
-    const t = { missoes: [330, 330], prazos: [340, 340], nota: [220, 190], foto: [230, 300], estudo: [400, 475], ingles: [320, 265], foco: [270, 235], agentes: [340, 310], habitos: [420, 300], evolucao: [460, 365] }[type];
+    const t = { missoes: [330, 330], prazos: [340, 340], nota: [220, 190], foto: [230, 300], estudo: [400, 475], ingles: [320, 265], foco: [270, 235], agentes: [340, 310], habitos: [420, 300], evolucao: [460, 365], tocador: [304, 530] }[type];
     void actions.addCard({ type, x: Math.round(center.x - t[0] / 2 + Math.random() * 60 - 30), y: Math.round(center.y - t[1] / 2) });
   };
 
@@ -91,7 +91,7 @@ export function App() {
 
   const menuStyle = (rect: DOMRect): CSSProperties => ({
     left: Math.max(8, Math.min(rect.left, window.innerWidth - 222)),
-    top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 340)),
+    top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 410)),
   });
 
   return (
@@ -153,8 +153,8 @@ export function App() {
             }}
           />
           <div className="swatches">
-            {COLORS.map((k) => (
-              <button key={k} className={card.color === k ? "on" : ""} style={{ background: k }} aria-label={`Cor ${k}`} onClick={() => void actions.recolor(card.id, k)} />
+            {COLORS.map(([k, name]) => (
+              <button key={k} className={card.color === k ? "on" : ""} style={{ background: k }} aria-label={`Cor ${name}`} title={name} onClick={() => void actions.recolor(card.id, k)} />
             ))}
           </div>
           <button

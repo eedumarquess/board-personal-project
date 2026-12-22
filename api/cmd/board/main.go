@@ -6,6 +6,9 @@
 //	BOARD_DB              arquivo SQLite (padrão board.db)
 //	BOARD_FOTOS_DIR       pasta das fotos, fora do git (padrão ../fotos)
 //	BOARD_TZ              fuso do "hoje" (padrão America/Sao_Paulo)
+//	BOARD_SPOTIFY_CLIENT_ID  app do Spotify para o card Tocador (vazio = card sem música)
+//	BOARD_SPOTIFY_REDIRECT   volta do login (padrão http://127.0.0.1:8080/api/spotify/volta)
+//	BOARD_SPOTIFY_FILE       onde guardar o login (padrão spotify.json ao lado do banco)
 //	BOARD_GITHUB_TOKEN    token com acesso de conteúdo (leitura e escrita) só a esse repositório
 //
 // O plano de estudo e as preferências ficam no próprio banco (ADR 0014).
@@ -45,6 +48,7 @@ import (
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/httpapi"
 	"github.com/eedumarquess/board-personal-project/internal/photos"
+	"github.com/eedumarquess/board-personal-project/internal/spotify"
 	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/todo"
 	"github.com/eedumarquess/board-personal-project/internal/views"
@@ -92,7 +96,7 @@ func serve() error {
 
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           routes(svc, fotos),
+		Handler:           routes(svc, fotos, spotifyClient()),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 
@@ -114,10 +118,20 @@ func serve() error {
 	return nil
 }
 
-// routes junta a API da tela e o servidor MCP dos agentes.
-func routes(svc *board.Service, fotos photos.Dir) http.Handler {
+func spotifyClient() *spotify.Client {
+	return spotify.New(spotify.Config{
+		ClientID:    os.Getenv("BOARD_SPOTIFY_CLIENT_ID"),
+		RedirectURL: env("BOARD_SPOTIFY_REDIRECT", "http://127.0.0.1:8080/api/spotify/volta"),
+		File:        env("BOARD_SPOTIFY_FILE", filepath.Join(filepath.Dir(env("BOARD_DB", "board.db")), "spotify.json")),
+	})
+}
+
+// routes junta a API da tela, o login do Spotify e o servidor MCP dos agentes.
+func routes(svc *board.Service, fotos photos.Dir, sp *spotify.Client) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/mcp", agentes.Handler(svc, "fase-3"))
+	mux.Handle("/api/spotify", httpapi.Spotify(sp))
+	mux.Handle("/api/spotify/", httpapi.Spotify(sp))
 	mux.Handle("/", httpapi.New(svc, fotos))
 	return mux
 }

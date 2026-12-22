@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { type CatConfig, catLines, catMove } from "./logic";
+import { type CatConfig, catLines, catMove, stageOf } from "./logic";
 import { CatSprite } from "./pixels";
+import { usePlaying } from "./spotify";
 import type { BoardState, Card } from "./types";
 
-type Mood = "sentado" | "andando" | "dormindo" | "brincando" | "lambendo" | "esticando" | "carinho";
+type Mood = "sentado" | "andando" | "dormindo" | "brincando" | "lambendo" | "esticando" | "carinho" | "dancando";
 
 interface Cat {
   x: number;
@@ -34,6 +35,9 @@ export function Cats({ cats, state, zoom, calm }: Props) {
   const [moods, setMoods] = useState<Record<number, Mood>>({});
   const hush = useRef<Record<number, number>>({});
   const petting = useRef<Record<number, number>>({});
+  const stage = useRef<string | undefined>(undefined); // o Tocador, enquanto toca
+  const dancer = useRef<number | null>(null);
+  const playing = usePlaying();
 
   const setMood = useCallback((k: Cat, i: number, mood: Mood) => {
     k.mood = mood;
@@ -42,7 +46,8 @@ export function Cats({ cats, state, zoom, calm }: Props) {
 
   useEffect(() => {
     stateRef.current = state;
-  }, [state]);
+    stage.current = calm ? undefined : stageOf(state.cards, playing);
+  }, [state, playing, calm]);
 
   // posição inicial: cada gato num dos primeiros cards
   useEffect(() => {
@@ -59,6 +64,22 @@ export function Cats({ cats, state, zoom, calm }: Props) {
       const t = Date.now();
       const cards = stateRef.current.cards;
       const byId = (id: string | null) => cards.find((c) => c.id === id);
+
+      // começou a música: sobe um gato no Tocador, de preferência quem já está nele. Parou: ele dorme ali
+      const show = byId(stage.current ?? null);
+      if (show && dancer.current === null && model.current.length) {
+        const there = model.current.findIndex((k) => k.on === show.id);
+        dancer.current = there >= 0 ? there : Math.floor(Math.random() * model.current.length);
+        Object.assign(model.current[dancer.current], { walk: null, wait: 0 });
+      } else if (!show && dancer.current !== null) {
+        const k = model.current[dancer.current];
+        if (k?.mood === "dancando") {
+          setMood(k, dancer.current, "dormindo");
+          k.wait = t + 12000;
+        }
+        dancer.current = null;
+      }
+
       model.current.forEach((k, i) => {
         const el = els.current[i];
         if (!el || dragging.current === i) return;
@@ -120,7 +141,11 @@ export function Cats({ cats, state, zoom, calm }: Props) {
             k.y = c.y - 56;
           }
           if (t > k.wait && !k.walk) {
-            if (k.mood === "dormindo") {
+            if (show && i === dancer.current) {
+              // carinho, brincadeira ou arrasto só interrompem: ele volta para a música
+              if (k.on !== show.id) jump(show, 20);
+              else if (k.mood !== "dancando") setMood(k, i, "dancando");
+            } else if (k.mood === "dormindo") {
               setMood(k, i, "esticando");
               k.wait = t + 1600;
             } else if (k.mood !== "sentado" && k.mood !== "andando") {
@@ -276,6 +301,13 @@ export function Cats({ cats, state, zoom, calm }: Props) {
                 <i>♥</i>
                 <i>♥</i>
                 <i>♥</i>
+              </span>
+            )}
+            {mood === "dancando" && (
+              <span className="zzz notas" aria-hidden="true">
+                <i>♪</i>
+                <i>♫</i>
+                <i>♪</i>
               </span>
             )}
             {mood === "brincando" && <span className="yarn" aria-hidden="true" />}
