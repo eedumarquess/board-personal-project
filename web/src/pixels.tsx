@@ -1,4 +1,5 @@
-// Pixel art desenhada com <rect>: cada caractere do mapa é um pixel da paleta.
+// Pixel art: cada caractere do mapa é um pixel da paleta.
+import type { Grid } from "./book";
 
 type Palette = Record<string, string>;
 
@@ -12,11 +13,12 @@ export function pixelSvg(map: string[], pal: Palette): string {
 }
 
 export function Pixels({ map, pal }: { map: string[]; pal: Palette }) {
+  // um <path> por cor: o navegador redesenha poucos nós a cada quadro
   return (
     <svg viewBox={`0 0 ${map[0].length} ${map.length}`} aria-hidden="true">
-      {map.flatMap((row, y) =>
-        [...row].map((ch, x) => (pal[ch] ? <rect key={`${x}-${y}`} x={x} y={y} width={1.04} height={1.04} fill={pal[ch]} /> : null)),
-      )}
+      {Object.entries(pal).map(([key, color]) => (
+        <path key={key} fill={color} d={map.flatMap((row, y) => [...row].map((ch, x) => (ch === key ? `M${x} ${y}h1.04v1.04h-1.04z` : ""))).join("")} />
+      ))}
     </svg>
   );
 }
@@ -121,6 +123,23 @@ export const CatSprite = ({ coat, pose }: { coat: string; pose: keyof typeof CAT
 
 const GEAR = ["...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."];
 export const GearIcon = () => <Pixels map={GEAR} pal={{ "#": "#1b1226" }} />;
+
+/** Desenha uma grade de cores num PNG: um nó só na tela, em vez de um por pixel. */
+export function gridUrl(cells: Grid): string {
+  const cv = document.createElement("canvas");
+  cv.width = cells[0].length;
+  cv.height = cells.length;
+  const g = cv.getContext("2d");
+  if (!g) return "";
+  cells.forEach((row, y) =>
+    row.forEach((color, x) => {
+      if (!color) return;
+      g.fillStyle = color;
+      g.fillRect(x, y, 1, 1);
+    }),
+  );
+  return cv.toDataURL();
+}
 
 /** Textura de cortiça: grão desenhado uma vez num canvas pequeno e repetido. */
 export function corkTexture(): string {

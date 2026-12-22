@@ -43,6 +43,7 @@ type State struct {
 	Habits       []TrackedHabit    `json:"habits"`  // hábitos cadastrados, na ordem do cadastro
 	Study        *study.Day        `json:"study"`
 	StudyMinutes int               `json:"studyMinutes"` // sessões de estudo registradas hoje
+	Notebooks    []Notebook        `json:"notebooks"`    // cadernos do cabeçalho, sem o que está escrito
 	Requests     []Request         `json:"requests"`     // pedidos de agente esperando aprovação
 	Activity     []Activity        `json:"activity"`
 	Photos       []string          `json:"photos"`
@@ -106,6 +107,9 @@ func (s *Service) State(ctx context.Context) (State, error) {
 		return st, err
 	}
 	st.StudyMinutes = int(minutes)
+	if st.Notebooks, err = s.Notebooks(ctx); err != nil {
+		return st, err
+	}
 	if st.Requests, err = s.Requests(ctx); err != nil {
 		return st, err
 	}

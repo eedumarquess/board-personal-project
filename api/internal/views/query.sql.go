@@ -56,6 +56,24 @@ func (q *Queries) DecideRequest(ctx context.Context, arg DecideRequestParams) er
 	return err
 }
 
+const deleteNotebook = `-- name: DeleteNotebook :exec
+DELETE FROM notebooks WHERE id = ?
+`
+
+func (q *Queries) DeleteNotebook(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteNotebook, id)
+	return err
+}
+
+const deletePages = `-- name: DeletePages :exec
+DELETE FROM notebook_pages WHERE notebook = ?
+`
+
+func (q *Queries) DeletePages(ctx context.Context, notebook string) error {
+	_, err := q.db.ExecContext(ctx, deletePages, notebook)
+	return err
+}
+
 const getCard = `-- name: GetCard :one
 SELECT id, type, x, y, w, h, z, r, color, title, pinned, content, removed, version FROM cards WHERE id = ?
 `
@@ -123,6 +141,27 @@ func (q *Queries) GetHabit(ctx context.Context, id string) (Habit, error) {
 		&i.Name,
 		&i.CreatedAt,
 		&i.Archived,
+	)
+	return i, err
+}
+
+const getPage = `-- name: GetPage :one
+SELECT notebook, day, content, version FROM notebook_pages WHERE notebook = ? AND day = ?
+`
+
+type GetPageParams struct {
+	Notebook string
+	Day      string
+}
+
+func (q *Queries) GetPage(ctx context.Context, arg GetPageParams) (NotebookPage, error) {
+	row := q.db.QueryRowContext(ctx, getPage, arg.Notebook, arg.Day)
+	var i NotebookPage
+	err := row.Scan(
+		&i.Notebook,
+		&i.Day,
+		&i.Content,
+		&i.Version,
 	)
 	return i, err
 }
@@ -279,6 +318,21 @@ type InsertHabitParams struct {
 
 func (q *Queries) InsertHabit(ctx context.Context, arg InsertHabitParams) error {
 	_, err := q.db.ExecContext(ctx, insertHabit, arg.ID, arg.Name, arg.CreatedAt)
+	return err
+}
+
+const insertNotebook = `-- name: InsertNotebook :exec
+INSERT INTO notebooks (id, name, color) VALUES (?, ?, ?)
+`
+
+type InsertNotebookParams struct {
+	ID    string
+	Name  string
+	Color string
+}
+
+func (q *Queries) InsertNotebook(ctx context.Context, arg InsertNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, insertNotebook, arg.ID, arg.Name, arg.Color)
 	return err
 }
 
@@ -541,6 +595,71 @@ func (q *Queries) ListHabits(ctx context.Context) ([]Habit, error) {
 			&i.CreatedAt,
 			&i.Archived,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotebooks = `-- name: ListNotebooks :many
+SELECT id, name, color, archived FROM notebooks ORDER BY rowid
+`
+
+func (q *Queries) ListNotebooks(ctx context.Context) ([]Notebook, error) {
+	rows, err := q.db.QueryContext(ctx, listNotebooks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Notebook{}
+	for rows.Next() {
+		var i Notebook
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Color,
+			&i.Archived,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPages = `-- name: ListPages :many
+SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM notebook_pages
+WHERE notebook = ? AND content <> '' ORDER BY day DESC
+`
+
+type ListPagesRow struct {
+	Day     string
+	Preview string
+}
+
+func (q *Queries) ListPages(ctx context.Context, notebook string) ([]ListPagesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPages, notebook)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPagesRow{}
+	for rows.Next() {
+		var i ListPagesRow
+		if err := rows.Scan(&i.Day, &i.Preview); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -919,6 +1038,32 @@ func (q *Queries) RevokeToken(ctx context.Context, arg RevokeTokenParams) (int64
 	return result.RowsAffected()
 }
 
+const savePage = `-- name: SavePage :execrows
+INSERT INTO notebook_pages (notebook, day, content, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (notebook, day) DO UPDATE SET content = excluded.content, version = excluded.version
+WHERE notebook_pages.version = excluded.version - 1
+`
+
+type SavePageParams struct {
+	Notebook string
+	Day      string
+	Content  string
+	Version  int64
+}
+
+func (q *Queries) SavePage(ctx context.Context, arg SavePageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, savePage,
+		arg.Notebook,
+		arg.Day,
+		arg.Content,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const saveStudyDoc = `-- name: SaveStudyDoc :exec
 INSERT INTO study_docs (name, content, version) VALUES (?, ?, ?)
 ON CONFLICT (name) DO UPDATE SET content = excluded.content, version = excluded.version
@@ -1089,5 +1234,26 @@ type TouchTokenParams struct {
 
 func (q *Queries) TouchToken(ctx context.Context, arg TouchTokenParams) error {
 	_, err := q.db.ExecContext(ctx, touchToken, arg.LastUsedAt, arg.ID)
+	return err
+}
+
+const updateNotebook = `-- name: UpdateNotebook :exec
+UPDATE notebooks SET name = ?, color = ?, archived = ? WHERE id = ?
+`
+
+type UpdateNotebookParams struct {
+	Name     string
+	Color    string
+	Archived int64
+	ID       string
+}
+
+func (q *Queries) UpdateNotebook(ctx context.Context, arg UpdateNotebookParams) error {
+	_, err := q.db.ExecContext(ctx, updateNotebook,
+		arg.Name,
+		arg.Color,
+		arg.Archived,
+		arg.ID,
+	)
 	return err
 }

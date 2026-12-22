@@ -12,6 +12,7 @@ interface Cat {
   dx: number; // onde, no topo do card
   wait: number; // quando muda o que está fazendo (ms)
   mood: Mood;
+  /** `start` no relógio do requestAnimationFrame, como o do pulo. */
   walk: { from: number; to: number; start: number; dur: number } | null;
   hop: { id: string; dx: number; x: number; y: number; start: number; friend?: number } | null;
   say: number;
@@ -22,6 +23,14 @@ interface Props {
   state: BoardState;
   zoom: () => number;
   calm: boolean;
+}
+
+/** Só mexe no elemento quando ele saiu do lugar, e por transform, que não refaz o layout. */
+function place(el: HTMLElement, k: Cat) {
+  const at = `translate(${k.x}px,${k.y}px)`;
+  if (el.dataset.at === at) return;
+  el.dataset.at = at;
+  el.style.transform = at;
 }
 
 /** Gatos que vivem no topo dos cards. Clique: brincam e falam. Mouse parado: carinho. Arraste: mudam de lugar. */
@@ -108,7 +117,7 @@ export function Cats({ cats, state, zoom, calm }: Props) {
         } else {
           const c = byId(k.on);
           if (k.walk) {
-            const f = Math.min(1, (t - k.walk.start) / k.walk.dur);
+            const f = Math.min(1, (now - k.walk.start) / k.walk.dur);
             k.dx = k.walk.from + (k.walk.to - k.walk.from) * f;
             if (f === 1) {
               k.walk = null;
@@ -145,7 +154,7 @@ export function Cats({ cats, state, zoom, calm }: Props) {
                 const to = Math.random() * Math.max(0, c.w - 70);
                 const dur = Math.max(600, (Math.abs(to - from) / 45) * 1000);
                 el.dataset.flip = String(to < from);
-                k.walk = { from, to, start: t, dur };
+                k.walk = { from, to, start: now, dur };
                 k.wait = t + dur + 1500 + Math.random() * 3000;
                 setMood(k, i, "andando");
               } else if (theirs) {
@@ -161,8 +170,7 @@ export function Cats({ cats, state, zoom, calm }: Props) {
             }
           }
         }
-        el.style.left = `${k.x}px`;
-        el.style.top = `${k.y}px`;
+        place(el, k);
       });
       frame = requestAnimationFrame(tick);
     };
@@ -221,8 +229,7 @@ export function Cats({ cats, state, zoom, calm }: Props) {
       setMood(k, i, "sentado");
       const z = zoom();
       Object.assign(k, { x: ox + (ev.clientX - sx) / z, y: oy + (ev.clientY - sy) / z, on: null, hop: null });
-      el.style.left = `${k.x}px`;
-      el.style.top = `${k.y}px`;
+      place(el, k);
     };
     const up = () => {
       el.removeEventListener("pointermove", move);

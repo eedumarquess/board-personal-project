@@ -154,3 +154,30 @@ SELECT key, value FROM preferences;
 -- name: SetPreference :exec
 INSERT INTO preferences (key, value) VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+
+-- name: ListNotebooks :many
+SELECT * FROM notebooks ORDER BY rowid;
+
+-- name: InsertNotebook :exec
+INSERT INTO notebooks (id, name, color) VALUES (?, ?, ?);
+
+-- name: UpdateNotebook :exec
+UPDATE notebooks SET name = ?, color = ?, archived = ? WHERE id = ?;
+
+-- name: DeleteNotebook :exec
+DELETE FROM notebooks WHERE id = ?;
+
+-- name: DeletePages :exec
+DELETE FROM notebook_pages WHERE notebook = ?;
+
+-- name: ListPages :many
+SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM notebook_pages
+WHERE notebook = ? AND content <> '' ORDER BY day DESC;
+
+-- name: GetPage :one
+SELECT * FROM notebook_pages WHERE notebook = ? AND day = ?;
+
+-- name: SavePage :execrows
+INSERT INTO notebook_pages (notebook, day, content, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (notebook, day) DO UPDATE SET content = excluded.content, version = excluded.version
+WHERE notebook_pages.version = excluded.version - 1;

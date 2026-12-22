@@ -91,8 +91,28 @@ export interface BoardState {
   prefs: Record<string, string>; // estado de tela salvo no banco
   activity: Activity[];
   requests: AgentRequest[];
+  notebooks: Notebook[];
   studyMinutes: number;
   photos: string[];
+}
+
+/** Um caderno do cabeçalho; o primeiro é o Diário. */
+export interface Notebook {
+  id: string;
+  name: string;
+  color: string;
+}
+
+/** Uma página de um caderno. `version` 0 é um dia ainda sem página. */
+export interface NotebookPage {
+  day: string;
+  content: string;
+  version: number;
+}
+
+export interface PageDay {
+  day: string;
+  preview: string;
 }
 
 export interface Camera {

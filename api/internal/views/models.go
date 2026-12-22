@@ -65,6 +65,20 @@ type HabitDay struct {
 	Day   string
 }
 
+type Notebook struct {
+	ID       string
+	Name     string
+	Color    string
+	Archived int64
+}
+
+type NotebookPage struct {
+	Notebook string
+	Day      string
+	Content  string
+	Version  int64
+}
+
 type Preference struct {
 	Key   string
 	Value string

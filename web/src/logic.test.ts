@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   addDays,
+  addMonths,
   catLines,
   catMove,
   dueInfo,
@@ -8,6 +9,7 @@ import {
   greeting,
   lastWeek,
   level,
+  monthDays,
   mmss,
   parseCats,
   pawDays,
@@ -162,4 +164,11 @@ describe("gatos", () => {
     expect(lines[2]).toBe("E o inglês de hoje?");
     expect(lines[3]).toContain("3 dias de estudo");
   });
+});
+
+test("dias do mês do diário", () => {
+  expect(addMonths("2026-12", 1)).toBe("2027-01");
+  expect(addMonths("2026-01", -1)).toBe("2025-12");
+  const feb = monthDays("2028-02");
+  expect([feb.length, feb[0], feb.at(-1)]).toEqual([29, "2028-02-01", "2028-02-29"]);
 });
