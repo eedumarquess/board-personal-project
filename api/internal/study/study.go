@@ -12,6 +12,8 @@
 //	- **Leitura:** ...
 //	- **Inglês:** ...
 //
+// A leitura também é marcável: ao marcar, a linha vira "- [x] **Leitura:** ...".
+//
 // Um dia sem entregáveis e com "livre" no título é dia de folga.
 package study
 
@@ -29,10 +31,14 @@ import (
 	"time"
 )
 
-// Item é um entregável do dia.
+// KindReading marca o item que é a leitura do dia; entregáveis têm Kind vazio.
+const KindReading = "leitura"
+
+// Item é algo marcável do dia: um entregável ou a leitura.
 type Item struct {
 	Text string `json:"text"`
 	Done bool   `json:"done"`
+	Kind string `json:"kind,omitempty"`
 	line int    // linha no arquivo, para Toggle
 }
 
@@ -101,7 +107,7 @@ var (
 	reRange   = regexp.MustCompile(`(\d{2})/(\d{2})/(\d{4})\s+a\s+(\d{2})/(\d{2})/(\d{4})`)
 	reDayDate = regexp.MustCompile(`\b(\d{2})/(\d{2})\b`)
 	reItem    = regexp.MustCompile(`^\s+- \[([ xX])\]\s+(.+)$`)
-	reField   = regexp.MustCompile(`^- \*\*([^*:]+):?\*\*:?\s*(.*)$`)
+	reField   = regexp.MustCompile(`^- (?:\[([ xX])\] )?\*\*([^*:]+):?\*\*:?\s*(.*)$`)
 	reMarkup  = regexp.MustCompile("[`*]")
 	reWeek    = regexp.MustCompile(`^semana-\d{2,3}\.md$`)
 )
@@ -141,7 +147,7 @@ func Find(files []File, today time.Time) *Day {
 	return next
 }
 
-// Toggle marca ou desmarca o entregável item do dia date (AAAA-MM-DD) e devolve o arquivo novo.
+// Toggle marca ou desmarca o item do dia date (AAAA-MM-DD) e devolve o arquivo novo.
 // found é false se o dia ou o item não existem; changed é false se já estava como pedido.
 // O resto do arquivo (inclusive fins de linha) fica igual.
 func Toggle(data []byte, date, item string, checked bool) (out []byte, found, changed bool) {
@@ -163,8 +169,13 @@ func Toggle(data []byte, date, item string, checked bool) (out []byte, found, ch
 			if checked {
 				mark = 'x'
 			}
-			fixed := append([]byte(nil), line...)
-			fixed[i+3] = mark
+			var fixed []byte
+			if i >= 0 {
+				fixed = append([]byte(nil), line...)
+				fixed[i+3] = mark
+			} else { // leitura ainda sem caixa: "- **Leitura:**" ganha "[x] " depois do "- "
+				fixed = append([]byte("- ["+string(mark)+"] "), line[2:]...)
+			}
 			lines[it.line] = fixed
 			return bytes.Join(lines, nil), true, true
 		}
@@ -230,8 +241,8 @@ func parse(week string, data []byte) []section {
 		}
 		if m := reField.FindStringSubmatch(line); m != nil {
 			inItems = false
-			label := strings.ToLower(strings.TrimSpace(m[1]))
-			value := clean(m[2])
+			label := strings.ToLower(strings.TrimSpace(m[2]))
+			value := clean(m[3])
 			switch {
 			case strings.HasPrefix(label, "objetivo"):
 				cur.day.Objective = value
@@ -239,6 +250,10 @@ func parse(week string, data []byte) []section {
 				inItems = true
 			case strings.HasPrefix(label, "leitura"):
 				cur.day.Reading = value
+				if value != "" {
+					done := strings.EqualFold(m[1], "x")
+					cur.day.Items = append(cur.day.Items, Item{Text: "Leitura: " + value, Done: done, Kind: KindReading, line: n})
+				}
 			case strings.HasPrefix(label, "ingl"):
 				cur.day.English = value
 			}
@@ -248,8 +263,10 @@ func parse(week string, data []byte) []section {
 		secs = append(secs, *cur)
 	}
 	for i := range secs {
-		if len(secs[i].day.Items) > 0 {
-			secs[i].free = false
+		for _, it := range secs[i].day.Items {
+			if it.Kind != KindReading { // leitura sozinha não tira a folga
+				secs[i].free = false
+			}
 		}
 	}
 	return secs

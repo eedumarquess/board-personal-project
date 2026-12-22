@@ -154,6 +154,17 @@ export function parseCats(raw: string | undefined): CatConfig[] {
   return cats.length ? cats.slice(0, 4) : fallback;
 }
 
+export type CatMove = "pular" | "andar" | "lamber" | "visitar" | "dormir";
+
+/** O que o gato faz quando cansa de ficar sentado; r em [0, 1). De noite, metade das vezes é sono. */
+export function catMove(r: number, night = false): CatMove {
+  if (night) {
+    if (r < 0.5) return "dormir";
+    r = (r - 0.5) * 2;
+  }
+  return r < 0.28 ? "pular" : r < 0.52 ? "andar" : r < 0.68 ? "lamber" : r < 0.82 ? "visitar" : "dormir";
+}
+
 export function catLines(name: string, s: BoardState, index: number): string[] {
   const open = s.tasks.filter((t) => t.status === "aberta" && !t.due).length;
   const late = s.tasks.filter((t) => t.status === "aberta" && t.due && t.due < s.today).length;

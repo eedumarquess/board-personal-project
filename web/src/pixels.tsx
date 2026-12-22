@@ -24,7 +24,8 @@ export function Pixels({ map, pal }: { map: string[]; pal: Palette }) {
 const PAW = ["..##.##..", "..##.##..", "##.....##", "##.###.##", "..#####..", ".#######.", ".#######.", "..##.##.."];
 export const pawUrl = `url("data:image/svg+xml,${encodeURIComponent(pixelSvg(PAW, { "#": "#1b1226" }))}")`;
 
-const CAT = [
+// Cada pose tem um ou dois quadros de 16x13; o CSS alterna entre eles.
+const SIT = [
   ".kk......kk.....",
   ".kpk....kpk.....",
   ".kaakkkkaak.....",
@@ -39,9 +40,83 @@ const CAT = [
   ".kwwkkkkwwkaak..",
   "..kk....kk.kk...",
 ];
+// mesmo gato, com o rabo para o lado
+const SIT_TAIL = [...SIT.slice(0, 7), "..kawwwwak...kk.", ".kaawwwwaak..kak", ".kaawwwwaak..kak", ".kawwaawwakkkaak", ".kwwkkkkwwkaaak.", "..kk....kk.kkk.."];
 
-export const CatSprite = ({ coat }: { coat: string }) => (
-  <Pixels map={CAT} pal={{ k: "#1b1226", a: coat, w: "#fff", e: "#8ccf3f", n: "#ef8fa0", p: "#f4b4bd" }} />
+// de lado, olhando para a direita
+const BODY = [
+  "................",
+  "................",
+  "..........k...k.",
+  ".kk......kpk.kpk",
+  "kaak.....kaakaak",
+  ".kak.....kaeaeak",
+  "..kak....kaawnwk",
+  "..kakkkkkkkwwwk.",
+  "...kaaaaaaaakk..",
+  "...kaawwwwaak...",
+  "...kakkkkkkak...",
+];
+const WALK_A = [...BODY, "..kwk.kk..kwk...", "..kk.......kk..."];
+const WALK_B = [...BODY, "....kwk..kwk....", "....kk...kk....."];
+
+// enrolado, de olhos fechados
+const SLEEP = [
+  "................",
+  "................",
+  "................",
+  "................",
+  "................",
+  ".kk...kk........",
+  ".kpkkkpk........",
+  ".kaaaaakkkkkk...",
+  "kaaaaaaakaaaaak.",
+  "kakkakkakaaaaaak",
+  "kawwnwwakaaaaaak",
+  ".kwwwwkkkkkkaaak",
+  "..kkkkkkkkkkkkk.",
+];
+
+// olhos fechados de satisfação
+const happy = (map: string[]) => map.map((row, y) => (y === 4 ? ".kakkwwkkak....." : row));
+
+// lambendo a pata
+const LICK_A = [...happy(SIT).slice(0, 5), ".kawwnnkaak.....", "..kwwwwpkaak....", "..kawwwkaak.kk..", ...SIT.slice(8)];
+const LICK_B = [...happy(SIT).slice(0, 5), ".kawwnnwwak.....", "..kwwwpkkkk.....", "..kawwkaakk.kk..", ...SIT.slice(8)];
+
+// espreguiçando: peito no chão, traseiro e rabo para o alto
+const STRETCH = [
+  "................",
+  "................",
+  "kk..............",
+  "kak.............",
+  ".kak............",
+  "..kakkk.........",
+  "..kaaaakk.k...k.",
+  "..kaaaaaakkpkkpk",
+  "..kaakaaaakaaaak",
+  "..kak.kaaakkakkk",
+  ".kak...kaaaawwnk",
+  ".kwk....kkkwwwwk",
+  ".kk...kwwwkkkkk.",
+];
+
+export const CAT_POSES = {
+  sentado: [SIT, SIT_TAIL],
+  andando: [WALK_A, WALK_B],
+  brincando: [WALK_A, WALK_B],
+  dormindo: [SLEEP],
+  lambendo: [LICK_A, LICK_B],
+  esticando: [STRETCH],
+  carinho: [happy(SIT), happy(SIT_TAIL)],
+};
+
+export const CatSprite = ({ coat, pose }: { coat: string; pose: keyof typeof CAT_POSES }) => (
+  <div className="sprite">
+    {CAT_POSES[pose].map((map, i) => (
+      <Pixels key={`${pose}-${i}`} map={map} pal={{ k: "#1b1226", a: coat, w: "#fff", e: "#8ccf3f", n: "#ef8fa0", p: "#f4b4bd" }} />
+    ))}
+  </div>
 );
 
 /** Textura de cortiça: grão desenhado uma vez num canvas pequeno e repetido. */
