@@ -249,6 +249,79 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
 #toast.show { display: flex; }
 #toast button { color: var(--ink); }
 
+/* diário: o caderno largado em cima do quadro, metade na moldura */
+.caderno { position: absolute; z-index: 1; right: 205px; top: calc(100% - 34px); width: 104px; height: 104px; margin: 0; padding: 0; background: none; box-shadow: none; rotate: -11deg; transition: translate .15s, rotate .15s; animation: cair .45s steps(7); }
+.caderno svg { position: absolute; inset: 0; width: 100%; height: 100%; shape-rendering: crispEdges; filter: drop-shadow(7px 9px 0 rgba(27,18,38,.35)); }
+.caderno svg:first-child { inset: 22px auto auto 100%; width: 20px; height: 88px; rotate: 34deg; filter: drop-shadow(5px 5px 0 rgba(27,18,38,.35)); }
+.caderno span { position: absolute; left: 26px; top: 26px; width: 47px; height: 24px; display: grid; place-items: center; font: 18px/1 var(--hand); }
+.caderno:hover:not(:disabled) { filter: none; translate: 0 5px; rotate: -5deg; }
+@keyframes cair { from { translate: 30px -190px; rotate: 32deg; } 75% { translate: 0 6px; rotate: -16deg; } }
+
+.diario { width: min(1040px, 100vw - 28px); height: min(700px, 100dvh - 28px); max-width: none; max-height: none; padding: 0; border: 0; background: none; color: var(--ink); overflow: visible; animation: abrir .28s steps(6); transform-origin: 78% 0; }
+.diario::backdrop { background: rgba(27,18,38,.62); }
+@keyframes abrir { from { transform: translateY(-80px) rotate(-9deg) scale(.15); } }
+.livro { height: 100%; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); padding: 14px; background: #33658a; box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), inset 0 0 0 5px #234a68, 14px 16px 0 rgba(27,18,38,.4); }
+.folha { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--paper); box-shadow: 0 0 0 3px var(--ink); }
+.folha h2, .folha h3 { margin: 0; font-weight: 400; }
+.indice { padding: 18px 40px 14px 24px; gap: 10px; overflow: auto; scrollbar-width: thin; }
+.indice h2 { font-size: 32px; }
+.indice h3 { margin-top: 8px; font-size: 22px; color: var(--red); }
+.indice p { margin: 0; opacity: .7; }
+/* espiral no meio, por cima das duas folhas */
+.pagina { position: relative; box-shadow: 0 0 0 3px var(--ink), inset 14px 0 0 rgba(27,18,38,.07); }
+.pagina::before { content: ""; position: absolute; z-index: 1; left: -21px; top: 18px; bottom: 18px; width: 40px; pointer-events: none;
+  background: repeating-linear-gradient(transparent 0 9px, var(--ink) 9px 12px, #d5d9e2 12px 17px, var(--ink) 17px 20px, transparent 20px 32px); }
+.diario-nav { display: flex; align-items: center; gap: 12px; }
+.diario-nav > :nth-child(2) { flex: 1; text-align: center; }
+.diario-nav button { flex: none; width: 34px; padding: 0 0 3px; font-size: 24px; background: #fff; }
+.mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.mes i { font-style: normal; font-size: 17px; opacity: .6; }
+.mes button { height: 32px; margin: 0; padding: 0; background: none; box-shadow: none; font-variant-numeric: tabular-nums; }
+.mes button:hover:not(:disabled) { background: rgba(27,18,38,.1); }
+.mes button:disabled { opacity: .3; }
+.mes button.escrito { background: linear-gradient(transparent 22%, var(--gold) 22% 82%, transparent 82%); }
+.mes button.hoje { color: var(--red); }
+.mes button[aria-current] { box-shadow: inset 0 0 0 3px var(--ink); }
+.indice ul { list-style: none; margin: 0; padding: 0; }
+.indice li { border-bottom: 2px dotted rgba(27,18,38,.22); }
+.indice li button { display: flex; align-items: baseline; gap: 10px; width: 100%; margin: 0; padding: 5px 2px; text-align: left; background: none; box-shadow: none; }
+.indice li button:hover { background: rgba(27,18,38,.07); }
+.indice li b { font-weight: 400; color: var(--red); font-variant-numeric: tabular-nums; }
+.indice li span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 19px/1.2 var(--hand); letter-spacing: 0; }
+.pagina header { display: flex; align-items: center; gap: 16px; padding: 14px 16px 12px 36px; border-bottom: 3px solid #d98a94; }
+.pagina header .diario-nav { flex: 1; min-width: 0; }
+.pagina h2 { font: 30px/1 var(--hand); }
+.pagina h2::first-letter { text-transform: uppercase; }
+.pagina h2 small { display: block; margin-top: 3px; font: 18px/1 var(--px); opacity: .7; }
+.fechar { background: #fff; }
+.pagina textarea { flex: 1; min-height: 0; display: block; width: 100%; border: 0; outline: 0; resize: none; padding: 4px 24px 0 64px; font: 24px/32px var(--hand); letter-spacing: 0; scrollbar-width: thin;
+  background: linear-gradient(90deg, transparent 50px, #d98a94 50px 52px, transparent 52px) no-repeat, repeating-linear-gradient(transparent 0 30px, #c3d2df 30px 32px) 0 4px local; }
+.pagina textarea::placeholder { color: var(--ink); opacity: .5; }
+.pagina footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 6px 16px 6px 64px; }
+.pagina footer span { font-size: 18px; opacity: .7; }
+.pagina footer .erro { color: var(--red); opacity: 1; }
+.diario-erro { flex: 1; padding: 20px 24px 0 64px; }
+
+/* topo apertado: o caderno desce para não cobrir o EXP nem as Opções */
+@media (max-width: 920px) {
+  .caderno { right: 42px; top: calc(100% - 8px); }
+}
+@media (max-width: 760px) {
+  .caderno { width: 76px; height: 76px; }
+  .caderno svg:first-child { inset-block-start: 14px; width: 15px; height: 66px; }
+  .caderno span { left: 19px; top: 19px; width: 34px; height: 18px; font-size: 13px; }
+  .livro { padding: 9px; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+  .pagina { order: -1; }
+  .pagina::before { display: none; }
+  .indice { padding: 10px 14px; gap: 6px; }
+  .indice h2, .indice h3, .indice ul, .indice p { display: none; }
+  .mes button { height: 27px; }
+  .pagina header { padding: 10px; gap: 8px; }
+  .diario-nav { gap: 6px; }
+  .pagina h2 { font-size: 25px; }
+  .pagina textarea { padding: 4px 12px 0 38px; background-position: -24px 0, 0 4px; }
+  .pagina footer { padding-left: 38px; }
+}
 @media (max-width: 700px) {
   #tip, #date { display: none; }
   #hud { gap: 8px 14px; padding-inline: 10px; }
@@ -256,4 +329,4 @@ textarea.note { width: 100%; height: 100%; min-height: 60px; border: 0; backgrou
   .xpbar { width: 70px; }
   .xp span { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .card, .cat .sprite, .cat .sprite svg, .zzz i, .yarn, .spark, .chk input, .switch::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .card, .cat .sprite, .cat .sprite svg, .zzz i, .yarn, .spark, .chk input, .switch::after, .caderno, .diario { animation: none !important; transition: none !important; } }

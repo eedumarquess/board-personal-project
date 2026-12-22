@@ -122,6 +122,41 @@ export const CatSprite = ({ coat, pose }: { coat: string; pose: keyof typeof CAT
 const GEAR = ["...###...", ".#.###.#.", ".#######.", "###...###", "###...###", "###...###", ".#######.", ".#.###.#.", "...###..."];
 export const GearIcon = () => <Pixels map={GEAR} pal={{ "#": "#1b1226" }} />;
 
+// caderno fechado, com espiral, etiqueta em branco, elástico e o miolo de folhas aparecendo
+const NOTEBOOK = [
+  "...kkkkkkkkkkkkkkkkk...",
+  "..klllllllllllllrllbk..",
+  ".ssdbbbbbbbbbbbbrbbbkk.",
+  "..kdbbbbbbbbbbbbrbbbkwk",
+  ".ssdbbbbbbbbbbbbrbbbkgk",
+  "..kdbkkkkkkkkkkkkbbbkwk",
+  ".ssdbkyyyyyyyyyykbbbkgk",
+  "..kdbkyyyyyyyyyykbbbkwk",
+  ".ssdbkyyyyyyyyyykbbbkgk",
+  "..kdbkyyyyyyyyyykbbbkwk",
+  ".ssdbkyyyyyyyyyykbbbkgk",
+  "..kdbkkkkkkkkkkkkbbbkwk",
+  ".ssdbbbbbbbbbbbbrbbbkgk",
+  "..kdbbbbbbbbbbbbrbbbkwk",
+  ".ssdbbbbbbbbbbbbrbbbkgk",
+  "..kdbbbbbbbbbbbbrbbbkwk",
+  ".ssdbbbbbbbbbbbbrbbbkgk",
+  "..kdbbbbbbbbbbbbrbbbkwk",
+  ".ssdbbbbbbbbbbbbrbbbkgk",
+  "..kddddddddddddddddbkwk",
+  "...kkkkkkkkkkkkkkkkkkgk",
+  "....kwgwgwgwgwgwgwgwgwk",
+  ".....kkkkkkkkkkkkkkkkk.",
+];
+export const NotebookArt = () => (
+  <Pixels map={NOTEBOOK} pal={{ k: "#1b1226", b: "#33658a", l: "#5b8fb5", d: "#234a68", r: "#c92f45", y: "#f8efd6", w: "#fff", g: "#cfc6ae", s: "#d5d9e2" }} />
+);
+
+const PENCIL = ["kkkkk", "kpppk", "kpppk", "ksssk", ...Array.from({ length: 13 }, () => "kaeok"), "kwwwk", "kwwwk", ".kwk.", ".kkk.", "..k.."];
+export const PencilArt = () => (
+  <Pixels map={PENCIL} pal={{ k: "#1b1226", p: "#ef8fa0", s: "#b9bfca", a: "#ffe08a", e: "#ffd166", o: "#d9a336", w: "#e9c89a" }} />
+);
+
 /** Textura de cortiça: grão desenhado uma vez num canvas pequeno e repetido. */
 export function corkTexture(): string {
   const cv = document.createElement("canvas");

@@ -219,3 +219,29 @@ func TestFoto(t *testing.T) {
 		t.Errorf("foto: %d %q %v", r.Code, r.Body, r.Header())
 	}
 }
+
+func TestDiario(t *testing.T) {
+	h, _ := servidor(t)
+	var page board.DiaryPage
+	pedir(h, "GET", "/api/diario/2026-12-18", "").json(t, &page)
+	if page.Version != 0 {
+		t.Errorf("página nova: %+v", page)
+	}
+	if r := pedir(h, "POST", "/api/diario/2026-12-18", `{"version":0,"content":"Dia bom"}`); r.Code != http.StatusOK {
+		t.Fatalf("salvar: %d %s", r.Code, r.Body)
+	}
+	var conflito struct{ Atual board.DiaryPage }
+	r := pedir(h, "POST", "/api/diario/2026-12-18", `{"version":0,"content":"outra aba"}`)
+	r.json(t, &conflito)
+	if r.Code != http.StatusConflict || conflito.Atual.Content != "Dia bom" || conflito.Atual.Version != 1 {
+		t.Errorf("conflito: %d %+v", r.Code, conflito)
+	}
+	var days []board.DiaryDay
+	pedir(h, "GET", "/api/diario", "").json(t, &days)
+	if len(days) != 1 || days[0].Preview != "Dia bom" {
+		t.Errorf("índice: %+v", days)
+	}
+	if r := pedir(h, "POST", "/api/diario/2026-12-19", `{"version":0,"content":"amanhã"}`); r.Code != http.StatusBadRequest {
+		t.Errorf("dia que não chegou: %d", r.Code)
+	}
+}

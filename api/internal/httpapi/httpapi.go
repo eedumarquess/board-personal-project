@@ -42,6 +42,9 @@ func New(svc *board.Service, ph photos.Dir) http.Handler {
 	mux.HandleFunc("POST /api/estudo", a.study)
 	mux.HandleFunc("POST /api/preferencias/{chave}", a.preference)
 	mux.HandleFunc("POST /api/foco", a.focus)
+	mux.HandleFunc("GET /api/diario", a.diary)
+	mux.HandleFunc("GET /api/diario/{dia}", a.diaryPage)
+	mux.HandleFunc("POST /api/diario/{dia}", a.saveDiaryPage)
 	mux.HandleFunc("GET /api/fotos/{nome}", a.photo)
 	mux.HandleFunc("POST /api/pedidos/{id}/{acao}", a.decide)
 	mux.HandleFunc("POST /api/atividade/{id}/desfazer", a.undo)
@@ -291,6 +294,43 @@ func (a *api) focus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---------------------------------------------------------------- diário
+
+func (a *api) diary(w http.ResponseWriter, r *http.Request) {
+	days, err := a.svc.DiaryDays(r.Context())
+	if err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, days)
+}
+
+func (a *api) diaryPage(w http.ResponseWriter, r *http.Request) {
+	page, err := a.svc.DiaryPage(r.Context(), r.PathValue("dia"))
+	if err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (a *api) saveDiaryPage(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Version int    `json:"version"`
+		Content string `json:"content"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	ctx, day := r.Context(), r.PathValue("dia")
+	page, err := a.svc.SaveDiaryPage(ctx, day, in.Version, in.Content)
+	if err != nil {
+		a.fail(w, r, err, func() (any, error) { return a.svc.DiaryPage(ctx, day) })
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
 }
 
 // ---------------------------------------------------------------- pedidos e desfazer (fase 3)

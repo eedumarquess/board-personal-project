@@ -90,6 +90,20 @@ export function addDays(iso: string, n: number): string {
 
 export const daysBetween = (from: string, to: string) => Math.round((utc(to).getTime() - utc(from).getTime()) / 864e5);
 
+/** "2026-12" mais n meses. */
+export function addMonths(month: string, n: number): string {
+  const d = utc(`${month}-01`);
+  d.setUTCMonth(d.getUTCMonth() + n);
+  return d.toISOString().slice(0, 7);
+}
+
+/** Todos os dias de um mês "2026-12". */
+export const monthDays = (month: string): string[] =>
+  Array.from({ length: daysBetween(`${month}-01`, `${addMonths(month, 1)}-01`) }, (_, i) => addDays(`${month}-01`, i));
+
+export const formatDay = (iso: string, options: Intl.DateTimeFormatOptions) =>
+  utc(iso).toLocaleDateString("pt-BR", { ...options, timeZone: "UTC" });
+
 export interface DueInfo {
   label: string;
   tone: "late" | "soon" | "";

@@ -154,3 +154,14 @@ SELECT key, value FROM preferences;
 -- name: SetPreference :exec
 INSERT INTO preferences (key, value) VALUES (?, ?)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value;
+
+-- name: ListDiaryDays :many
+SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM diary WHERE content <> '' ORDER BY day DESC;
+
+-- name: GetDiaryPage :one
+SELECT * FROM diary WHERE day = ?;
+
+-- name: SaveDiaryPage :execrows
+INSERT INTO diary (day, content, version) VALUES (?, ?, ?)
+ON CONFLICT (day) DO UPDATE SET content = excluded.content, version = excluded.version
+WHERE diary.version = excluded.version - 1;

@@ -41,6 +41,12 @@ type Card struct {
 	Version int64
 }
 
+type Diary struct {
+	Day     string
+	Content string
+	Version int64
+}
+
 type Event struct {
 	Seq            int64
 	ID             string

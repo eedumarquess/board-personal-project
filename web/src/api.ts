@@ -1,4 +1,4 @@
-import type { AgentRequest, BoardState, Card, NewCard, Task } from "./types";
+import type { AgentRequest, BoardState, Card, DiaryDay, DiaryPage, NewCard, Task } from "./types";
 
 /** Erro devolvido pela API: `atual` vem nos conflitos (409) com a versão que está no servidor. */
 export class ApiError extends Error {
@@ -61,6 +61,10 @@ export function makeApi(fetcher: typeof fetch = (...a) => fetch(...a)) {
     study: (week: string, day: string, item: string, checked: boolean) =>
       call<void>("POST", "/api/estudo", { week, day, item, checked }),
     pref: (key: string, value: string) => call<void>("POST", `/api/preferencias/${encodeURIComponent(key)}`, { value }),
+    diaryDays: () => call<DiaryDay[]>("GET", "/api/diario"),
+    diaryPage: (day: string) => call<DiaryPage>("GET", `/api/diario/${encodeURIComponent(day)}`),
+    saveDiaryPage: (day: string, version: number, content: string) =>
+      call<DiaryPage>("POST", `/api/diario/${encodeURIComponent(day)}`, { version, content }),
     focus: (minutes: number) => call<void>("POST", "/api/foco", { minutes }),
     decide: (id: string, acao: "aprovar" | "negar") =>
       call<AgentRequest>("POST", `/api/pedidos/${encodeURIComponent(id)}/${acao}`, {}),

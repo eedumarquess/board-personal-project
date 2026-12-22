@@ -82,6 +82,17 @@ func (q *Queries) GetCard(ctx context.Context, id string) (Card, error) {
 	return i, err
 }
 
+const getDiaryPage = `-- name: GetDiaryPage :one
+SELECT day, content, version FROM diary WHERE day = ?
+`
+
+func (q *Queries) GetDiaryPage(ctx context.Context, day string) (Diary, error) {
+	row := q.db.QueryRowContext(ctx, getDiaryPage, day)
+	var i Diary
+	err := row.Scan(&i.Day, &i.Content, &i.Version)
+	return i, err
+}
+
 const getEvent = `-- name: GetEvent :one
 SELECT id, stream, version, type, payload, actor, occurred_at FROM events WHERE id = ?
 `
@@ -445,6 +456,38 @@ func (q *Queries) ListCards(ctx context.Context) ([]Card, error) {
 			&i.Removed,
 			&i.Version,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDiaryDays = `-- name: ListDiaryDays :many
+SELECT day, CAST(substr(content, 1, 120) AS TEXT) AS preview FROM diary WHERE content <> '' ORDER BY day DESC
+`
+
+type ListDiaryDaysRow struct {
+	Day     string
+	Preview string
+}
+
+func (q *Queries) ListDiaryDays(ctx context.Context) ([]ListDiaryDaysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDiaryDays)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDiaryDaysRow{}
+	for rows.Next() {
+		var i ListDiaryDaysRow
+		if err := rows.Scan(&i.Day, &i.Preview); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -913,6 +956,26 @@ type RevokeTokenParams struct {
 
 func (q *Queries) RevokeToken(ctx context.Context, arg RevokeTokenParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, revokeToken, arg.RevokedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const saveDiaryPage = `-- name: SaveDiaryPage :execrows
+INSERT INTO diary (day, content, version) VALUES (?, ?, ?)
+ON CONFLICT (day) DO UPDATE SET content = excluded.content, version = excluded.version
+WHERE diary.version = excluded.version - 1
+`
+
+type SaveDiaryPageParams struct {
+	Day     string
+	Content string
+	Version int64
+}
+
+func (q *Queries) SaveDiaryPage(ctx context.Context, arg SaveDiaryPageParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, saveDiaryPage, arg.Day, arg.Content, arg.Version)
 	if err != nil {
 		return 0, err
 	}

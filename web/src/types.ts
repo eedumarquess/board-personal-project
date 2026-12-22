@@ -95,6 +95,18 @@ export interface BoardState {
   photos: string[];
 }
 
+/** Uma página do diário. `version` 0 é um dia ainda sem página. */
+export interface DiaryPage {
+  day: string;
+  content: string;
+  version: number;
+}
+
+export interface DiaryDay {
+  day: string;
+  preview: string;
+}
+
 export interface Camera {
   x: number;
   y: number;
