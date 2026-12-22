@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/eedumarquess/board-personal-project/internal/board"
 	"github.com/eedumarquess/board-personal-project/internal/events"
-	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
@@ -35,13 +33,13 @@ func novoAmbiente(t *testing.T) *ambiente {
 	if err := views.Migrate(t.Context(), store.DB()); err != nil {
 		t.Fatal(err)
 	}
-	plano := t.TempDir()
-	_ = os.MkdirAll(filepath.Join(plano, "semanas"), 0o700)
 	md := "> 14/12/2026 a 20/12/2026\n## Sex 18/12: hoje\n- **Objetivo:** testar o MCP.\n- **Entregável:**\n  - [ ] README do projeto\n  - [ ] GLOSSARY com os termos\n"
-	_ = os.WriteFile(filepath.Join(plano, "semanas", "semana-01.md"), []byte(md), 0o600)
 	loc, _ := time.LoadLocation("America/Sao_Paulo")
-	svc := board.New(store, board.Options{Location: loc, Study: study.Dir(plano),
+	svc := board.New(store, board.Options{Location: loc,
 		Now: func() time.Time { return time.Date(2026, 12, 18, 15, 0, 0, 0, time.UTC) }})
+	if err := svc.SaveStudyDoc(t.Context(), board.Meta{Actor: events.Sistema}, "semana-01", md); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewServer(Handler(svc, "teste"))
 	t.Cleanup(srv.Close)
 	return &ambiente{t: t, svc: svc, url: srv.URL}
@@ -139,8 +137,20 @@ func TestFerramentasDoDia(t *testing.T) {
 	s := a.cliente(a.token(events.Claude, "ler", "escrever", "confirmar"))
 
 	tools, err := s.ListTools(t.Context(), nil)
-	if err != nil || len(tools.Tools) != 12 {
+	if err != nil || len(tools.Tools) != 14 {
 		t.Fatalf("ferramentas: %d %v", len(tools.Tools), err)
+	}
+
+	// o plano se lê e se escreve pelo MCP
+	nova := "> 21/12/2026 a 27/12/2026\n## Seg 21/12: depois\n- **Entregável:**\n  - [ ] algo\n"
+	if _, msg := chamar(t, s, "salvar_plano", map[string]any{"nome": "semana-02", "markdown": nova}); msg != "" && strings.Contains(msg, "não deu") {
+		t.Fatalf("salvar_plano: %s", msg)
+	}
+	if plano, msg := chamar(t, s, "ler_plano", map[string]any{}); plano["nome"] != "semana-02" || plano["markdown"] != nova {
+		t.Fatalf("ler_plano: %v %s", plano, msg)
+	}
+	if _, msg := chamar(t, s, "salvar_plano", map[string]any{"nome": "semana-03", "markdown": "vazio"}); !strings.Contains(msg, "não deu") {
+		t.Errorf("semana sem dias foi aceita: %q", msg)
 	}
 
 	atrasada, _ := chamar(t, s, "criar_tarefa", map[string]any{"titulo": "Renovar domínio", "prazo": "2026-12-10"})

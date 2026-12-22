@@ -219,6 +219,11 @@ export function useBoard(api: Api) {
 
     return {
       refresh: () => enqueue(refresh),
+      /** Estado de tela (câmera, gatos, cronômetro): muda na hora, grava no banco, sem entrar no desfazer. */
+      pref(key: string, value: string) {
+        update((s) => ({ ...s, prefs: { ...s.prefs, [key]: value } }));
+        void api.pref(key, value).catch(() => notify("Não consegui salvar essa configuração."));
+      },
       undo: () => travel("undo"),
       redo: () => travel("redo"),
 

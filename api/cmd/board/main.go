@@ -6,18 +6,15 @@
 //	BOARD_DB              arquivo SQLite (padrão board.db)
 //	BOARD_FOTOS_DIR       pasta das fotos, fora do git (padrão ../fotos)
 //	BOARD_TZ              fuso do "hoje" (padrão America/Sao_Paulo)
-//	BOARD_ESTUDO_REPO     repositório do plano no GitHub (dono/nome); marcar no quadro vira commit
-//	BOARD_ESTUDO_BRANCH   branch do plano (padrão main)
 //	BOARD_GITHUB_TOKEN    token com acesso de conteúdo (leitura e escrita) só a esse repositório
-//	BOARD_ESTUDO_CACHE    de quanto em quanto tempo relê o plano (padrão 5m)
-//	BOARD_ESTUDO_DIR      sem repositório: pasta local com semanas/semana-NN.md, só leitura
 //
-// Sem BOARD_ESTUDO_REPO nem BOARD_ESTUDO_DIR, o card de estudo fica vazio.
+// O plano de estudo e as preferências ficam no próprio banco (ADR 0014).
 //
 // Uso:
 //
 //	board                              serve a API (/api para a tela, /mcp para os agentes)
 //	board importar-todo [-n] ARQUIVO   importa os itens abertos de um TODO.md (-n só mostra)
+//	board importar-plano PASTA         traz roadmap.md e semanas/ para o banco (não sobrescreve)
 //	board token criar -agente claude -nome "Claude Code no PC" -escopos ler,escrever,confirmar
 //	board token listar
 //	board token revogar ID
@@ -25,13 +22,17 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -39,6 +40,7 @@ import (
 	_ "time/tzdata" // a imagem distroless não tem a base de fusos
 
 	"github.com/eedumarquess/board-personal-project/internal/agentes"
+	"github.com/eedumarquess/board-personal-project/internal/backup"
 	"github.com/eedumarquess/board-personal-project/internal/board"
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/httpapi"
@@ -54,6 +56,8 @@ func main() {
 		switch os.Args[1] {
 		case "importar-todo":
 			run = func() error { return importTodo(os.Args[2:]) }
+		case "importar-plano":
+			run = func() error { return importPlan(os.Args[2:]) }
 		case "token":
 			run = func() error { return tokens(os.Args[2:]) }
 		}
@@ -75,12 +79,8 @@ func serve() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	src, err := studySource()
-	if err != nil {
-		return err
-	}
 	fotos := photos.Dir(env("BOARD_FOTOS_DIR", "../fotos"))
-	svc, closeDB, err := openService(ctx, board.Options{Location: loc, Study: src, Photos: fotos})
+	svc, db, closeDB, err := openService(ctx, board.Options{Location: loc, Photos: fotos})
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func serve() error {
 	if err := svc.EnsureBoard(ctx); err != nil {
 		return err
 	}
-	go svc.RunStudySync(ctx, time.Minute)
+	go runBackups(ctx, db, loc)
 
 	srv := &http.Server{
 		Addr:              addr,
@@ -127,7 +127,7 @@ func tokens(args []string) error {
 	if len(args) == 0 {
 		return errors.New("uso: board token criar|listar|revogar")
 	}
-	svc, closeDB, err := openService(context.Background(), board.Options{})
+	svc, _, closeDB, err := openService(context.Background(), board.Options{})
 	if err != nil {
 		return err
 	}
@@ -177,36 +177,82 @@ func tokens(args []string) error {
 	return nil
 }
 
-func openService(ctx context.Context, opt board.Options) (*board.Service, func(), error) {
+func openService(ctx context.Context, opt board.Options) (*board.Service, *sql.DB, func(), error) {
 	store, err := events.Open(ctx, env("BOARD_DB", "board.db"), board.Project)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := views.Migrate(ctx, store.DB()); err != nil {
 		store.Close()
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	return board.New(store, opt), func() { store.Close() }, nil
+	return board.New(store, opt), store.DB(), func() { store.Close() }, nil
 }
 
-// studySource escolhe de onde vem o plano: GitHub (lê e grava) ou pasta local (só lê).
-func studySource() (study.Source, error) {
-	if repo := os.Getenv("BOARD_ESTUDO_REPO"); repo != "" {
-		token := os.Getenv("BOARD_GITHUB_TOKEN")
-		if token == "" {
-			return nil, errors.New("BOARD_ESTUDO_REPO precisa de BOARD_GITHUB_TOKEN")
+// Cópias diárias guardadas.
+const keepBackups = 14
+
+// runBackups copia o banco uma vez por dia enquanto o board está no ar.
+func runBackups(ctx context.Context, db *sql.DB, loc *time.Location) {
+	dir := env("BOARD_BACKUP_DIR", filepath.Join(filepath.Dir(env("BOARD_DB", "board.db")), "backups"))
+	t := time.NewTicker(time.Hour)
+	defer t.Stop()
+	for {
+		path, made, err := backup.Daily(ctx, db, dir, time.Now().In(loc), keepBackups)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			slog.Warn("backup falhou", "erro", err)
+		case made:
+			slog.Info("backup do dia gravado", "arquivo", path)
 		}
-		ttl, err := time.ParseDuration(env("BOARD_ESTUDO_CACHE", "5m"))
-		if err != nil {
-			return nil, fmt.Errorf("BOARD_ESTUDO_CACHE: %w", err)
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
 		}
-		slog.Info("plano de estudo no GitHub", "repo", repo)
-		return &study.GitHub{Repo: repo, Branch: os.Getenv("BOARD_ESTUDO_BRANCH"), Token: token, TTL: ttl}, nil
 	}
-	if dir := os.Getenv("BOARD_ESTUDO_DIR"); dir != "" {
-		return study.Dir(dir), nil
+}
+
+// importPlan traz o plano de uma pasta para o banco. O que já existe no banco não é sobrescrito.
+func importPlan(args []string) error {
+	if len(args) != 1 {
+		return errors.New("uso: board importar-plano PASTA")
 	}
-	return nil, nil
+	ctx := context.Background()
+	svc, _, closeDB, err := openService(ctx, board.Options{})
+	if err != nil {
+		return err
+	}
+	defer closeDB()
+	weeks, err := study.Dir(args[0]).Weeks(ctx)
+	if err != nil {
+		return err
+	}
+	docs := map[string][]byte{}
+	if data, err := os.ReadFile(filepath.Join(args[0], "roadmap.md")); err == nil {
+		docs[board.Roadmap] = data
+	}
+	for _, w := range weeks {
+		if docs[w.Week()], err = svc.ImportMarks(ctx, w.Week(), w.Data); err != nil {
+			return err
+		}
+	}
+	if len(docs) == 0 {
+		return fmt.Errorf("nada para importar em %s", args[0])
+	}
+	for _, name := range slices.Sorted(maps.Keys(docs)) {
+		if _, err := svc.StudyDoc(ctx, name); err == nil {
+			fmt.Println(name, "já está no banco, pulei")
+			continue
+		} else if !errors.Is(err, board.ErrNotFound) {
+			return err
+		}
+		if err := svc.SaveStudyDoc(ctx, board.Meta{Actor: events.Sistema}, name, string(docs[name])); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		fmt.Println(name, "importado")
+	}
+	return nil
 }
 
 // importTodo importa os itens abertos de um TODO.md como tarefas (ator sistema).
@@ -241,7 +287,7 @@ func importTodo(args []string) error {
 	if err != nil {
 		return err
 	}
-	svc, closeDB, err := openService(context.Background(), board.Options{Location: loc})
+	svc, _, closeDB, err := openService(context.Background(), board.Options{Location: loc})
 	if err != nil {
 		return err
 	}

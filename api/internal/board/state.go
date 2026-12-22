@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sort"
 	"strconv"
 	"time"
@@ -22,13 +21,6 @@ type Habit struct {
 	DoneToday bool     `json:"doneToday"`
 }
 
-// SyncStatus diz quantas marcações de estudo ainda não viraram commit no plano.
-type SyncStatus struct {
-	Enabled bool `json:"enabled"` // o plano vem do GitHub e o quadro grava nele
-	Pending int  `json:"pending"`
-	Errors  int  `json:"errors"` // entregável sumiu do arquivo; a marcação ficou só no quadro
-}
-
 // Activity é uma linha do card "Agentes".
 type Activity struct {
 	ID       string `json:"id"`
@@ -40,20 +32,20 @@ type Activity struct {
 
 // State é tudo o que a tela precisa para desenhar o quadro.
 type State struct {
-	Today        string     `json:"today"`
-	Locked       bool       `json:"locked"`
-	XP           int        `json:"xp"`
-	Level        int        `json:"level"`
-	Cards        []Card     `json:"cards"`
-	Tasks        []Task     `json:"tasks"`
-	English      Habit      `json:"english"`
-	Studied      Habit      `json:"studied"` // dias com estudo: entregável marcado ou hábito "estudo"
-	Study        *study.Day `json:"study"`
-	StudySync    SyncStatus `json:"studySync"`
-	StudyMinutes int        `json:"studyMinutes"` // sessões de estudo registradas hoje
-	Requests     []Request  `json:"requests"`     // pedidos de agente esperando aprovação
-	Activity     []Activity `json:"activity"`
-	Photos       []string   `json:"photos"`
+	Today        string            `json:"today"`
+	Locked       bool              `json:"locked"`
+	XP           int               `json:"xp"`
+	Level        int               `json:"level"`
+	Cards        []Card            `json:"cards"`
+	Tasks        []Task            `json:"tasks"`
+	English      Habit             `json:"english"`
+	Studied      Habit             `json:"studied"` // dias com estudo: entregável marcado ou hábito "estudo"
+	Study        *study.Day        `json:"study"`
+	StudyMinutes int               `json:"studyMinutes"` // sessões de estudo registradas hoje
+	Requests     []Request         `json:"requests"`     // pedidos de agente esperando aprovação
+	Activity     []Activity        `json:"activity"`
+	Photos       []string          `json:"photos"`
+	Prefs        map[string]string `json:"prefs"` // estado de tela salvo no banco
 }
 
 // State monta o estado atual a partir das projeções.
@@ -103,9 +95,6 @@ func (s *Service) State(ctx context.Context) (State, error) {
 	if st.Study, err = s.studyDay(ctx, now); err != nil {
 		return st, err
 	}
-	if st.StudySync, err = s.syncStatus(ctx); err != nil {
-		return st, err
-	}
 	minutes, err := s.q.SumStudyMinutes(ctx, today)
 	if err != nil {
 		return st, err
@@ -119,6 +108,9 @@ func (s *Service) State(ctx context.Context) (State, error) {
 	}
 	if st.Photos, err = s.photos.List(); err != nil {
 		return st, fmt.Errorf("listar fotos: %w", err)
+	}
+	if st.Prefs, err = s.preferences(ctx); err != nil {
+		return st, err
 	}
 	if st.Cards == nil {
 		st.Cards = []Card{}
@@ -145,79 +137,11 @@ func Streak(days []string, now time.Time) int {
 }
 
 func (s *Service) studyDay(ctx context.Context, now time.Time) (*study.Day, error) {
-	if s.study == nil {
-		return nil, nil
-	}
-	files, err := s.study.Weeks(ctx)
-	if err != nil {
-		slog.Warn("estudo: não consegui ler o plano", "erro", err)
-		return nil, nil // o resto do quadro continua funcionando
-	}
-	day := study.Find(files, now)
-	if day == nil {
-		return nil, nil
-	}
-	marks, err := s.studyMarks(ctx, day.Week, day.Date)
+	files, err := s.studyWeeks(ctx)
 	if err != nil {
 		return nil, err
 	}
-	for i, it := range day.Items {
-		if v, ok := marks[it.Text]; ok {
-			day.Items[i].Done = v
-		}
-	}
-	return day, nil
-}
-
-// studyMarks é o que o quadro sobrepõe ao arquivo. Com o plano no GitHub, o arquivo é a fonte
-// da verdade e só vale o que ainda não virou commit. Com pasta local (só leitura), vale tudo
-// que foi marcado no quadro.
-func (s *Service) studyMarks(ctx context.Context, week, day string) (map[string]bool, error) {
-	marks := map[string]bool{}
-	if _, ok := s.study.(study.Writer); ok {
-		rows, err := s.q.ListStudyOverlay(ctx, views.ListStudyOverlayParams{Week: week, Day: day})
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range rows { // em ordem: a última marcação vale
-			marks[r.Item] = r.Checked == 1
-		}
-		return marks, nil
-	}
-	rows, err := s.q.ListStudyChecks(ctx, views.ListStudyChecksParams{Week: week, Day: day})
-	if err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		marks[r.Item] = r.Checked == 1
-	}
-	return marks, nil
-}
-
-// studyChecked diz se o entregável está marcado do jeito que a tela mostra.
-// known é false quando nem o quadro nem o arquivo conhecem o item.
-func (s *Service) studyChecked(ctx context.Context, week, day, item string) (checked, known bool, err error) {
-	marks, err := s.studyMarks(ctx, week, day)
-	if err != nil {
-		return false, false, err
-	}
-	if v, ok := marks[item]; ok {
-		return v, true, nil
-	}
-	if s.study == nil {
-		return false, false, nil
-	}
-	files, err := s.study.Weeks(ctx)
-	if err != nil {
-		return false, false, nil // sem o arquivo, deixa o pedido passar
-	}
-	for _, f := range files {
-		if f.Week() == week {
-			_, found, changed := study.Toggle(f.Data, day, item, true)
-			return found && !changed, found, nil
-		}
-	}
-	return false, false, nil
+	return study.Find(files, now), nil
 }
 
 // studied junta os dias com estudo: o hábito "estudo" (registrado por hooks e agentes) e os dias
@@ -248,26 +172,6 @@ func (s *Service) studied(ctx context.Context, now time.Time) (Habit, error) {
 	}
 	sort.Strings(days)
 	return Habit{Days: days, Streak: Streak(days, now), DoneToday: seen[now.Format(time.DateOnly)]}, nil
-}
-
-func (s *Service) syncStatus(ctx context.Context) (SyncStatus, error) {
-	_, enabled := s.study.(study.Writer)
-	st := SyncStatus{Enabled: enabled}
-	if !enabled {
-		return st, nil
-	}
-	rows, err := s.q.CountStudySync(ctx)
-	if err != nil {
-		return st, err
-	}
-	for _, r := range rows {
-		if r.Status == "erro" {
-			st.Errors = int(r.N)
-		} else {
-			st.Pending = int(r.N)
-		}
-	}
-	return st, nil
 }
 
 func (s *Service) boolState(ctx context.Context, key string) (bool, error) {
@@ -396,6 +300,11 @@ func (s *Service) describe(ctx context.Context, r views.RecentEventsRow) string 
 		return "marcou “" + p.Item + "”"
 	case StudyItemUnchecked:
 		return "desmarcou “" + p.Item + "”"
+	case StudyDocSaved:
+		if r.Actor == "sistema" {
+			return "" // importação
+		}
+		return "escreveu o " + id + " do plano de estudo"
 	case FocusCompleted:
 		return fmt.Sprintf("fechou um foco de %d min", p.Minutes)
 	}

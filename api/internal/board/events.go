@@ -30,6 +30,7 @@ const (
 
 	StudyItemChecked   = "StudyItemChecked"
 	StudyItemUnchecked = "StudyItemUnchecked"
+	StudyDocSaved      = "StudyDocSaved"
 
 	FocusCompleted = "FocusCompleted"
 
@@ -128,6 +129,10 @@ type habitDay struct {
 type studyItem struct {
 	Day  string `json:"day"`
 	Item string `json:"item"`
+}
+
+type studyDoc struct {
+	Content string `json:"content"`
 }
 
 type focusCompleted struct {

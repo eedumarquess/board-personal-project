@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 
 	"github.com/eedumarquess/board-personal-project/internal/events"
+	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
@@ -137,14 +139,20 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 		if err := q.SetStudyCheck(ctx, views.SetStudyCheckParams{Week: id, Day: p.Day, Item: p.Item, Checked: boolInt(checked)}); err != nil {
 			return err
 		}
-		// fila para virar commit no plano (só é lida quando o plano vem do GitHub)
-		if err := q.EnqueueStudySync(ctx, views.EnqueueStudySyncParams{EventID: e.ID, Week: id, Day: p.Day, Item: p.Item, Checked: boolInt(checked)}); err != nil {
+		if err := toggleStudyDoc(ctx, q, id, p, checked, v); err != nil {
 			return err
 		}
 		if checked {
 			return addXP(ctx, q, XPStudy)
 		}
 		return addXP(ctx, q, -XPStudy)
+
+	case StudyDocSaved:
+		var p studyDoc
+		if err := decode(e, &p); err != nil {
+			return err
+		}
+		return q.SaveStudyDoc(ctx, views.SaveStudyDocParams{Name: id, Content: p.Content, Version: v})
 
 	case FocusCompleted: // 1 XP por minuto focado
 		var p focusCompleted
@@ -183,6 +191,22 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 		return q.DecideRequest(ctx, views.DecideRequestParams{Status: status, DecidedAt: nullString(stamp(e)), Version: v, ID: id})
 	}
 	return fmt.Errorf("projeção: tipo de evento desconhecido %q", e.Type)
+}
+
+// toggleStudyDoc troca a caixa do item no texto da semana. Semana ou item que não existem: nada a fazer.
+func toggleStudyDoc(ctx context.Context, q *views.Queries, week string, p studyItem, checked bool, version int64) error {
+	content, err := q.GetStudyDoc(ctx, week)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	out, _, changed := study.Toggle([]byte(content), p.Day, p.Item, checked)
+	if !changed {
+		return nil
+	}
+	return q.SaveStudyDoc(ctx, views.SaveStudyDocParams{Name: week, Content: string(out), Version: version})
 }
 
 // streamID tira o prefixo: "card:01J..." -> "01J...".

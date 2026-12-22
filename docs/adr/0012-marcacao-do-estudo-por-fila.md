@@ -1,6 +1,6 @@
 # 0012. Marcação de estudo vira commit por uma fila
 
-Status: proposto (2026-12-18).
+Status: proposto (2026-12-18). Substituído pelo 0014.
 
 ## Contexto
 

@@ -38,6 +38,7 @@ func New(svc *board.Service, ph photos.Dir) http.Handler {
 	mux.HandleFunc("POST /api/tarefas/{id}/{acao}", a.taskAction)
 	mux.HandleFunc("POST /api/habitos/{nome}", a.habit)
 	mux.HandleFunc("POST /api/estudo", a.study)
+	mux.HandleFunc("POST /api/preferencias/{chave}", a.preference)
 	mux.HandleFunc("POST /api/foco", a.focus)
 	mux.HandleFunc("GET /api/fotos/{nome}", a.photo)
 	mux.HandleFunc("POST /api/pedidos/{id}/{acao}", a.decide)
@@ -225,6 +226,20 @@ func (a *api) study(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := a.svc.CheckStudy(r.Context(), meta(r), in.Week, in.Day, in.Item, in.Checked); err != nil {
+		a.fail(w, r, err, nil)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) preference(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Value string `json:"value"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := a.svc.SetPreference(r.Context(), r.PathValue("chave"), in.Value); err != nil {
 		a.fail(w, r, err, nil)
 		return
 	}

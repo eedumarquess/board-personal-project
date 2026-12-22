@@ -57,6 +57,7 @@ export function makeApi(fetcher: typeof fetch = (...a) => fetch(...a)) {
       call<void>("POST", `/api/habitos/${encodeURIComponent(name)}`, { day, logged }),
     study: (week: string, day: string, item: string, checked: boolean) =>
       call<void>("POST", "/api/estudo", { week, day, item, checked }),
+    pref: (key: string, value: string) => call<void>("POST", `/api/preferencias/${encodeURIComponent(key)}`, { value }),
     focus: (minutes: number) => call<void>("POST", "/api/foco", { minutes }),
     decide: (id: string, acao: "aprovar" | "negar") =>
       call<AgentRequest>("POST", `/api/pedidos/${encodeURIComponent(id)}/${acao}`, {}),

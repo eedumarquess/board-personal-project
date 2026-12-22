@@ -10,7 +10,6 @@ import (
 
 	"github.com/eedumarquess/board-personal-project/internal/events"
 	"github.com/eedumarquess/board-personal-project/internal/photos"
-	"github.com/eedumarquess/board-personal-project/internal/study"
 	"github.com/eedumarquess/board-personal-project/internal/views"
 )
 
@@ -249,39 +248,6 @@ func TestStreak(t *testing.T) {
 		if got := Streak(c.dias, hoje); got != c.want {
 			t.Errorf("Streak(%v) = %d, quero %d", c.dias, got, c.want)
 		}
-	}
-}
-
-func TestEstudo(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "semanas"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	md := "# Semana 01\n\n> 14/12/2026 a 20/12/2026\n\n## Sex 18/12: hoje\n\n- **Objetivo:** testar.\n- **Entregável:**\n  - [ ] Primeiro\n  - [x] Segundo\n"
-	if err := os.WriteFile(filepath.Join(dir, "semanas", "semana-01.md"), []byte(md), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	s := novoServico(t, func(o *Options) { o.Study = study.Dir(dir) })
-	ctx := t.Context()
-	st := estado(t, s)
-	if st.Study == nil || !st.Study.IsToday || len(st.Study.Items) != 2 || st.Study.Items[1].Done != true {
-		t.Fatalf("dia de estudo: %+v", st.Study)
-	}
-	if err := s.CheckStudy(ctx, eu, "semana-01", "2026-12-18", "Primeiro", true); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.CheckStudy(ctx, eu, "semana-01", "2026-12-18", "Segundo", false); err != nil {
-		t.Fatal(err)
-	}
-	st = estado(t, s)
-	if !st.Study.Items[0].Done || st.Study.Items[1].Done {
-		t.Errorf("o quadro manda sobre o [x] do arquivo: %+v", st.Study.Items)
-	}
-	if st.XP != 0 { // +25 do primeiro, -25 do segundo
-		t.Errorf("XP = %d", st.XP)
-	}
-	if err := s.CheckStudy(ctx, eu, "../etc", "2026-12-18", "x", true); !errors.Is(err, ErrInvalid) {
-		t.Errorf("semana inválida: %v", err)
 	}
 }
 

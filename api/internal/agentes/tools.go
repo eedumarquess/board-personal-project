@@ -42,6 +42,21 @@ type estudoIn struct {
 	Desmarcar bool   `json:"desmarcar,omitempty"`
 }
 
+type planoIn struct {
+	Nome string `json:"nome,omitempty" jsonschema:"roadmap ou semana-NN; vazio = a última semana"`
+}
+
+type salvarPlanoIn struct {
+	Nome     string `json:"nome" jsonschema:"roadmap ou semana-NN"`
+	Markdown string `json:"markdown" jsonschema:"o documento inteiro; substitui o que houver com esse nome"`
+}
+
+type planoOut struct {
+	Documentos []string `json:"documentos"`
+	Nome       string   `json:"nome"`
+	Markdown   string   `json:"markdown"`
+}
+
 type sessaoIn struct {
 	Minutos int    `json:"minutos" jsonschema:"duração da sessão, de 1 a 720"`
 	Repo    string `json:"repo" jsonschema:"nome do repositório estudado, ex.: projeto-estudo"`
@@ -246,7 +261,7 @@ func register(srv *mcp.Server, svc *board.Service) {
 		})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "marcar_estudo", Annotations: idempotent,
-		Description: "Marca (ou desmarca, com desmarcar=true) um entregável ou a leitura do dia de estudo mostrado em hoje. A marcação vira commit no plano de estudo."},
+		Description: "Marca (ou desmarca, com desmarcar=true) um entregável ou a leitura do dia de estudo mostrado em hoje. A marcação é gravada no plano de estudo."},
 		func(ctx context.Context, req *mcp.CallToolRequest, in estudoIn) (*mcp.CallToolResult, estudoOut, error) {
 			m, err := meta(req, board.ScopeWrite, "")
 			if err != nil {
@@ -261,6 +276,40 @@ func register(srv *mcp.Server, svc *board.Service) {
 				out.Aviso = "esse entregável é de " + day.Date + ", não de hoje"
 			}
 			return nil, out, nil
+		})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "ler_plano", Annotations: readOnly,
+		Description: "Lê o plano de estudo: a lista de documentos e o texto de um deles (roadmap ou semana-NN; sem nome, a última semana). Use antes de escrever a semana seguinte."},
+		func(ctx context.Context, req *mcp.CallToolRequest, in planoIn) (*mcp.CallToolResult, planoOut, error) {
+			if _, err := meta(req, board.ScopeRead, ""); err != nil {
+				return nil, planoOut{}, err
+			}
+			names, err := svc.StudyDocNames(ctx)
+			if err != nil {
+				return nil, planoOut{}, err
+			}
+			out := planoOut{Documentos: names, Nome: in.Nome}
+			if out.Nome == "" && len(names) > 0 {
+				out.Nome = names[len(names)-1] // em ordem alfabética, as semanas vêm depois do roadmap
+			}
+			if out.Nome == "" {
+				return nil, out, nil
+			}
+			out.Markdown, err = svc.StudyDoc(ctx, out.Nome)
+			return nil, out, explain(err)
+		})
+
+	mcp.AddTool(srv, &mcp.Tool{Name: "salvar_plano", Annotations: idempotent,
+		Description: `Cria ou substitui um documento do plano de estudo; o quadro mostra na hora. Semana: linha "> dd/mm/aaaa a dd/mm/aaaa", um "## Seg dd/mm: título" por dia, e em cada dia "- **Objetivo:**", "- **Entregável:**" com itens "  - [ ] ...", "- **Leitura:**" e "- **Inglês:**". Dia de folga leva "livre" no título. Ao substituir, mantenha os [x] do que já foi feito.`},
+		func(ctx context.Context, req *mcp.CallToolRequest, in salvarPlanoIn) (*mcp.CallToolResult, okOut, error) {
+			m, err := meta(req, board.ScopeWrite, "")
+			if err != nil {
+				return nil, okOut{}, err
+			}
+			if err := svc.SaveStudyDoc(ctx, m, in.Nome, in.Markdown); err != nil {
+				return nil, okOut{}, explain(err)
+			}
+			return nil, okOut{Mensagem: in.Nome + " salvo no plano"}, nil
 		})
 
 	mcp.AddTool(srv, &mcp.Tool{Name: "registrar_sessao_estudo",
