@@ -1,0 +1,10 @@
+{
+  "order": 70,
+  "name": "Foco",
+  "w": 270,
+  "h": 235,
+  "color": "#ffd6de",
+  "content": {
+    "minutes": 25
+  }
+}

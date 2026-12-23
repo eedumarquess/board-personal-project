@@ -1,0 +1,10 @@
+{
+  "order": 100,
+  "name": "Evolução",
+  "w": 460,
+  "h": 365,
+  "color": "#d4f4cf",
+  "content": {
+    "view": "mapa"
+  }
+}

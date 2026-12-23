@@ -13,6 +13,7 @@
 - **Guardar caderno:** tirar do cabeçalho sem perder as páginas; criar com o mesmo nome traz de volta.
 - **Excluir caderno:** apagar o caderno e todas as páginas, sem volta; pede o nome para confirmar.
 - **Card:** objeto no quadro, com tipo, posição, tamanho, ordem, cor, travamento e conteúdo.
+- **Tipo de card:** o que um card é (Post-it, Prazos...), com nome, tamanho, cor e conteúdo inicial, descrito em um JSON.
 - **Paleta:** conjunto de cores de card com nome (Clássica, Quintal, Fliperama). O card guarda só a cor, não a paleta.
 - **Tocador:** card que toca as playlists do Spotify do Eduardo, no navegador ou controlando outro aparelho (ADR 0017). Com música, um dos gatos sobe nele e dança.
 - **Quadro:** o mural livre onde os cards ficam.
