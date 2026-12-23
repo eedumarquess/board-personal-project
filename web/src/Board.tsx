@@ -276,7 +276,7 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
             <section key={c.id} data-id={c.id} className={`card t-${c.type} ${fixed ? "fixed" : ""} ${popId === c.id && !calm ? "pop" : ""}`} style={style}>
               <i className="pin" />
               <div className="head" tabIndex={0} aria-label={`${c.title}: use as setas para mover`} onKeyDown={onHeadKey(c)}>
-                <h2>{titleOf(c)}</h2>
+                <h2>{titleOf(c, state.cardTypes)}</h2>
                 <button aria-label="Opções do card" onClick={(e) => onCardMenu(c.id, e.currentTarget.getBoundingClientRect())}>
                   ⋯
                 </button>

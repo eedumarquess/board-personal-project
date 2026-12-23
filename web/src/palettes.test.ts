@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { TYPES } from "./logic";
+import { BODIES } from "./Bodies";
 import { contrast, INK, legible, PALETTES, paletteOf } from "./palettes";
+
+// os mesmos JSONs que a API embute
+const cards = import.meta.glob<{ color: string }>("../../api/internal/board/cards/*.json", { eager: true, import: "default" });
 
 const all = PALETTES.flatMap((p) => p.colors);
 
@@ -23,8 +26,13 @@ describe("paletas", () => {
     for (const [hex, name] of all) expect(contrast(INK, hex), name).toBeGreaterThanOrEqual(7);
   });
 
+  test("cada tipo de card da API tem um desenho na tela", () => {
+    const types = Object.keys(cards).map((path) => path.split("/").pop()!.replace(".json", ""));
+    expect(types.sort()).toEqual(Object.keys(BODIES).sort());
+  });
+
   test("a cor padrão de cada tipo de card está na Clássica", () => {
-    for (const t of Object.values(TYPES)) expect(PALETTES[0].colors.map(([hex]) => hex)).toContain(t.color);
+    for (const t of Object.values(cards)) expect(PALETTES[0].colors.map(([hex]) => hex)).toContain(t.color);
   });
 
   test("acha a paleta da cor; cor de fora cai na primeira", () => {

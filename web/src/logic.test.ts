@@ -124,9 +124,10 @@ test("relógio e nível", () => {
 });
 
 test("post-it com nome padrão não mostra título", () => {
-  expect(titleOf({ type: "nota", title: "Post-it" })).toBe("");
-  expect(titleOf({ type: "nota", title: "Mercado" })).toBe("Mercado");
-  expect(titleOf({ type: "missoes", title: "Missões" })).toBe("Missões");
+  const types = [{ type: "nota" as const, name: "Post-it" }];
+  expect(titleOf({ type: "nota", title: "Post-it" }, types)).toBe("");
+  expect(titleOf({ type: "nota", title: "Mercado" }, types)).toBe("Mercado");
+  expect(titleOf({ type: "missoes", title: "Missões" }, types)).toBe("Missões");
 });
 
 describe("gatos", () => {

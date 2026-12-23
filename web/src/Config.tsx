@@ -1,10 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
-import { TYPES } from "./logic";
 import { GearIcon } from "./pixels";
-import type { CardType } from "./types";
+import type { CardType, CardTypeDef } from "./types";
 
 interface Props {
   open: boolean;
+  types: CardTypeDef[];
   locked: boolean;
   cats: boolean;
   canUndo: boolean;
@@ -52,10 +52,10 @@ export function Config(p: Props) {
         <div className="config-panel" role="dialog" aria-label="Opções do quadro">
           <Section title="Adicionar card">
             <div className="types">
-              {(Object.keys(TYPES) as CardType[]).map((type) => (
-                <button key={type} onClick={() => p.onAdd(type)}>
-                  <i style={{ "--k": TYPES[type].color } as CSSProperties} />
-                  {TYPES[type].name}
+              {p.types.map((t) => (
+                <button key={t.type} onClick={() => p.onAdd(t.type)}>
+                  <i style={{ "--k": t.color } as CSSProperties} />
+                  {t.name}
                 </button>
               ))}
             </div>

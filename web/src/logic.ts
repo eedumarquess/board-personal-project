@@ -1,24 +1,10 @@
 // Lógica pura do quadro: câmera, arrumação, datas e falas. Sem React, testada no Vitest.
-import type { BoardState, Camera, Card, CardType } from "./types";
+import type { BoardState, Camera, Card, CardTypeDef } from "./types";
 
 export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 2;
 export const MIN_W = 180;
 export const MIN_H = 130;
-
-export const TYPES: Record<CardType, { name: string; color: string }> = {
-  missoes: { name: "Missões", color: "#f4e9d0" },
-  prazos: { name: "Prazos", color: "#f4e9d0" },
-  nota: { name: "Post-it", color: "#fff3a3" },
-  foto: { name: "Polaroid", color: "#ffffff" },
-  estudo: { name: "Estudo de hoje", color: "#f4e9d0" },
-  ingles: { name: "Inglês", color: "#d4f4cf" },
-  foco: { name: "Foco", color: "#ffd6de" },
-  agentes: { name: "Agentes", color: "#cfe8ff" },
-  habitos: { name: "Hábitos", color: "#e6dcff" },
-  evolucao: { name: "Evolução", color: "#d4f4cf" },
-  tocador: { name: "Tocador", color: "#5fc4b4" },
-};
 
 // ---------------------------------------------------------------- câmera
 
@@ -164,8 +150,8 @@ export function level(xp: number) {
 }
 
 /** Post-it e polaroid não mostram o nome padrão no topo. */
-export const titleOf = (c: Pick<Card, "type" | "title">) =>
-  (c.type === "nota" || c.type === "foto") && c.title === TYPES[c.type].name ? "" : c.title;
+export const titleOf = (c: Pick<Card, "type" | "title">, types: Pick<CardTypeDef, "type" | "name">[]) =>
+  (c.type === "nota" || c.type === "foto") && c.title === types.find((t) => t.type === c.type)?.name ? "" : c.title;
 
 // ---------------------------------------------------------------- gatos
 

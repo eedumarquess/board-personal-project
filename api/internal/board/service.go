@@ -68,26 +68,6 @@ func New(store *events.Store, opt Options) *Service {
 
 // ---------------------------------------------------------------- cards
 
-// CardTypes são os tipos de card do quadro, com tamanho, cor e nome padrão.
-var CardTypes = map[string]struct {
-	Name    string
-	W, H    int
-	Color   string
-	Content string
-}{
-	"missoes":  {"Missões", 330, 330, "#f4e9d0", `{}`},
-	"prazos":   {"Prazos", 340, 340, "#f4e9d0", `{}`},
-	"nota":     {"Post-it", 220, 190, "#fff3a3", `{"text":""}`},
-	"foto":     {"Polaroid", 230, 300, "#ffffff", `{"photo":0,"caption":""}`},
-	"estudo":   {"Estudo de hoje", 400, 475, "#f4e9d0", `{}`},
-	"ingles":   {"Inglês", 320, 265, "#d4f4cf", `{}`},
-	"foco":     {"Foco", 270, 235, "#ffd6de", `{"minutes":25}`},
-	"agentes":  {"Agentes", 340, 310, "#cfe8ff", `{}`},
-	"habitos":  {"Hábitos", 420, 300, "#e6dcff", `{}`},
-	"evolucao": {"Evolução", 460, 365, "#d4f4cf", `{"view":"mapa"}`},
-	"tocador":  {"Tocador", 304, 530, "#5fc4b4", `{}`},
-}
-
 const (
 	minW, minH = 180, 130
 	maxSide    = 4000

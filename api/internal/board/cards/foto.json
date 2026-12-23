@@ -1,0 +1,11 @@
+{
+  "order": 40,
+  "name": "Polaroid",
+  "w": 230,
+  "h": 300,
+  "color": "#ffffff",
+  "content": {
+    "photo": 0,
+    "caption": ""
+  }
+}

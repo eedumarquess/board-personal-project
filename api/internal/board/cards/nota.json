@@ -1,0 +1,10 @@
+{
+  "order": 30,
+  "name": "Post-it",
+  "w": 220,
+  "h": 190,
+  "color": "#fff3a3",
+  "content": {
+    "text": ""
+  }
+}

@@ -47,14 +47,15 @@ type State struct {
 	Requests     []Request         `json:"requests"`     // pedidos de agente esperando aprovação
 	Activity     []Activity        `json:"activity"`
 	Photos       []string          `json:"photos"`
-	Prefs        map[string]string `json:"prefs"` // estado de tela salvo no banco
+	Prefs        map[string]string `json:"prefs"`     // estado de tela salvo no banco
+	CardTypes    []CardType        `json:"cardTypes"` // tipos de card, na ordem do menu
 }
 
 // State monta o estado atual a partir das projeções.
 func (s *Service) State(ctx context.Context) (State, error) {
 	now := s.now().In(s.loc)
 	today := now.Format(time.DateOnly)
-	st := State{Today: today}
+	st := State{Today: today, CardTypes: cardTypeList}
 
 	cards, err := s.q.ListCards(ctx)
 	if err != nil {

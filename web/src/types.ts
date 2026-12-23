@@ -77,7 +77,17 @@ export interface AgentRequest {
   version: number;
 }
 
+/** Um tipo de card, como descrito em api/internal/board/cards/. */
+export interface CardTypeDef {
+  type: CardType;
+  name: string;
+  w: number;
+  h: number;
+  color: string;
+}
+
 export interface BoardState {
+  cardTypes: CardTypeDef[]; // na ordem do menu
   today: string;
   locked: boolean;
   xp: number;
