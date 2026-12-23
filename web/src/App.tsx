@@ -2,9 +2,10 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react"
 import { makeApi } from "./api";
 import { Board, type BoardHandle } from "./Board";
 import { Config } from "./Config";
+import { ColorPicker } from "./Cores";
 import { Diary } from "./Diario";
 import { COVERS, NotebookForm, Shelf } from "./Estante";
-import { COLORS, greeting, level, parseCats, tidy } from "./logic";
+import { greeting, level, parseCats, tidy } from "./logic";
 import { pawUrl } from "./pixels";
 import type { CardType } from "./types";
 import { useBoard } from "./useBoard";
@@ -166,11 +167,7 @@ export function App() {
               if (t) void actions.rename(card.id, t);
             }}
           />
-          <div className="swatches">
-            {COLORS.map(([k, name]) => (
-              <button key={k} className={card.color === k ? "on" : ""} style={{ background: k }} aria-label={`Cor ${name}`} title={name} onClick={() => void actions.recolor(card.id, k)} />
-            ))}
-          </div>
+          <ColorPicker key={card.id} color={card.color} onPick={(color) => void actions.recolor(card.id, color)} />
           <button
             onClick={() => {
               setMenu(null);

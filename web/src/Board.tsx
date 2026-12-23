@@ -2,10 +2,14 @@ import { type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref, us
 import { BODIES } from "./Bodies";
 import { Cats } from "./Cats";
 import { type CatConfig, fitCamera, MIN_H, MIN_W, restTilt, titleOf, toWorld, validCamera, zoomAt } from "./logic";
+import { legible } from "./palettes";
 import { corkTexture } from "./pixels";
 import type { BoardState, Camera, Card } from "./types";
 import type { BoardActions, Spark } from "./useBoard";
 
+// texto de alerta e de feito dentro do card, escurecidos conforme a cor dele
+const RED = "#c92f45"; // o --red do styles.css
+const GREEN = "#2f7d45";
 
 export interface BoardHandle {
   /** Centro da tela em coordenadas do mural. */
@@ -267,7 +271,7 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
         {state.cards.map((c) => {
           const Body = BODIES[c.type];
           const fixed = c.pinned || state.locked;
-          const style = { left: c.x, top: c.y, width: c.w, height: c.h, zIndex: c.z, "--c": c.color, "--r": `${c.r}deg` } as CSSProperties;
+          const style = { left: c.x, top: c.y, width: c.w, height: c.h, zIndex: c.z, "--c": c.color, "--alerta": legible(RED, c.color), "--certo": legible(GREEN, c.color), "--r": `${c.r}deg` } as CSSProperties;
           return (
             <section key={c.id} data-id={c.id} className={`card t-${c.type} ${fixed ? "fixed" : ""} ${popId === c.id && !calm ? "pop" : ""}`} style={style}>
               <i className="pin" />
