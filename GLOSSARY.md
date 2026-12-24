@@ -17,6 +17,7 @@
 - **Paleta:** conjunto de cores de card com nome (Clássica, Quintal, Fliperama). O card guarda só a cor, não a paleta.
 - **Tocador:** card que toca as playlists do Spotify do Eduardo, no navegador ou controlando outro aparelho (ADR 0017). Com música, um dos gatos sobe nele e dança.
 - **Quadro:** o mural livre onde os cards ficam.
+- **Grade:** malha de 20 em 20 do quadro. Com o *encaixe* ligado, mover e redimensionar um card para nos pontos dela.
 - **Câmera:** posição e zoom de quem está olhando o quadro; é do aparelho, não do quadro.
 - **XP / Nível:** pontuação calculada dos eventos.
 - **Ator:** quem gerou um evento: `eduardo`, `claude`, `hermes` ou `sistema`.

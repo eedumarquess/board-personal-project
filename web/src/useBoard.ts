@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Api, ApiError, type CardAction, type TaskAction } from "./api";
 import { History } from "./history";
+import { gridStep, snap } from "./logic";
 import type { BoardState, Card, NewCard, Task } from "./types";
 
 export interface Notice {
@@ -200,7 +201,7 @@ export function useBoard(api: Api) {
       if (c) patchCard({ ...c, ...g });
     };
     const sendGeometry = (id: string, g: Geometry) =>
-      g.w !== undefined ? cardOp(id, "redimensionar", { w: g.w, h: g.h }) : cardOp(id, "mover", { x: g.x, y: g.y, r: g.r, z: zOf(id) });
+      g.w !== undefined ? cardOp(id, "redimensionar", { x: g.x, y: g.y, w: g.w, h: g.h }) : cardOp(id, "mover", { x: g.x, y: g.y, r: g.r, z: zOf(id) });
 
     const create = (label: string, nc: NewCard) => {
       let id = "";
@@ -288,7 +289,8 @@ export function useBoard(api: Api) {
       duplicate(id: string) {
         const c = card(id);
         if (!c) return Promise.resolve();
-        return create("duplicar", { type: c.type, x: c.x + 30, y: c.y + 30, w: c.w, h: c.h, r: c.r, color: c.color, title: c.title, content: c.content });
+        const step = gridStep(ref.current?.prefs ?? {});
+        return create("duplicar", { type: c.type, x: snap(c.x + 30, step), y: snap(c.y + 30, step), w: c.w, h: c.h, r: c.r, color: c.color, title: c.title, content: c.content });
       },
 
       remove(id: string) {

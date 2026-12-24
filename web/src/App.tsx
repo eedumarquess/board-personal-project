@@ -5,7 +5,7 @@ import { Config } from "./Config";
 import { ColorPicker } from "./Cores";
 import { Diary } from "./Diario";
 import { COVERS, NotebookForm, Shelf } from "./Estante";
-import { greeting, level, parseCats, tidy } from "./logic";
+import { greeting, gridStep, level, parseCats, SIZES, sizeOf, snap, tidy } from "./logic";
 import { pawUrl } from "./pixels";
 import type { CardType } from "./types";
 import { useBoard } from "./useBoard";
@@ -77,16 +77,18 @@ export function App() {
   const { level: lvl, inLevel } = level(state.xp);
   const notebook = state.notebooks.find((n) => n.id === notebookId);
   const card = menu?.kind === "card" ? state.cards.find((c) => c.id === menu.id) : undefined;
+  const cardDef = card && state.cardTypes.find((t) => t.type === card.type);
 
   const addCard = (type: CardType) => {
     setMenu(null);
     const center = board.current?.center() ?? { x: 400, y: 300 };
-    const { w, h } = state!.cardTypes.find((t) => t.type === type)!;
-    void actions.addCard({ type, x: Math.round(center.x - w / 2 + Math.random() * 60 - 30), y: Math.round(center.y - h / 2) });
+    const step = gridStep(state.prefs);
+    const { w, h } = sizeOf(state!.cardTypes.find((t) => t.type === type)!, 1, step);
+    void actions.addCard({ type, w, h, x: snap(center.x - w / 2 + Math.random() * 60 - 30, step), y: snap(center.y - h / 2, step) });
   };
 
   const arrange = async () => {
-    const pos = tidy(state.cards, board.current?.width() ?? 1200);
+    const pos = tidy(state.cards, board.current?.width() ?? 1200, gridStep(state.prefs));
     const moves = state.cards
       .map((c) => ({ c, p: pos.get(c.id)! }))
       .filter(({ c, p }) => c.x !== p.x || c.y !== p.y || c.r !== 0)
@@ -97,7 +99,7 @@ export function App() {
 
   const menuStyle = (rect: DOMRect): CSSProperties => ({
     left: Math.max(8, Math.min(rect.left, window.innerWidth - 222)),
-    top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 410)),
+    top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 450)),
   });
 
   return (
@@ -128,6 +130,7 @@ export function App() {
           types={state.cardTypes}
           locked={state.locked}
           cats={catsOn}
+          grid={gridStep(state.prefs) > 1}
           canUndo={hist.canUndo}
           canRedo={hist.canRedo}
           onToggle={() => setMenu(menu?.kind === "config" ? null : { kind: "config" })}
@@ -140,6 +143,7 @@ export function App() {
           }}
           onLock={(next) => void actions.setLocked(next)}
           onCats={(next) => actions.pref("gatos", next ? "1" : "0")}
+          onGrid={(next) => actions.pref("grade", next ? "1" : "0")}
         />
       </header>
 
@@ -169,6 +173,29 @@ export function App() {
             }}
           />
           <ColorPicker key={card.id} color={card.color} onPick={(color) => void actions.recolor(card.id, color)} />
+          {cardDef && (
+            <div className="segmentos" role="group" aria-label="Tamanho do card">
+              {SIZES.map((s) => {
+                const to = sizeOf(cardDef, s.factor, gridStep(state.prefs));
+                const on = card.w === to.w && card.h === to.h;
+                return (
+                  <button
+                    key={s.id}
+                    className={on ? "on" : ""}
+                    aria-pressed={on}
+                    aria-label={s.name}
+                    title={card.pinned || state.locked ? "Solte o card para mudar o tamanho" : s.name}
+                    disabled={card.pinned || state.locked}
+                    onClick={() => {
+                      if (!on) void actions.setGeometry(card.id, to, { w: card.w, h: card.h });
+                    }}
+                  >
+                    {s.id}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <button
             onClick={() => {
               setMenu(null);

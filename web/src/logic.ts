@@ -6,6 +6,50 @@ export const ZOOM_MAX = 2;
 export const MIN_W = 180;
 export const MIN_H = 130;
 
+// ---------------------------------------------------------------- grade
+
+export const GRID = 20;
+
+/** Passo do encaixe: a grade ligada usa GRID, desligada só arredonda para inteiro. */
+export const gridStep = (prefs: Record<string, string>) => (prefs.grade === "0" ? 1 : GRID);
+
+export const snap = (v: number, step: number) => Math.round(v / step) * step;
+
+const snapUp = (v: number, step: number) => Math.ceil(v / step) * step;
+
+export type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
+type Rect = Pick<Card, "x" | "y" | "w" | "h">;
+
+/** Card depois de puxar uma borda por (dx, dy): a borda puxada encaixa, a oposta não sai do lugar. */
+export function resizeRect(c: Rect, edge: Edge, dx: number, dy: number, step: number): Rect {
+  const minW = snapUp(MIN_W, step);
+  const minH = snapUp(MIN_H, step);
+  let { x, y, w, h } = c;
+  if (edge.includes("e")) w = Math.max(minW, snap(c.x + c.w + dx, step) - c.x);
+  if (edge.includes("s")) h = Math.max(minH, snap(c.y + c.h + dy, step) - c.y);
+  if (edge.includes("w")) {
+    x = Math.min(c.x + c.w - minW, snap(c.x + dx, step));
+    w = c.x + c.w - x;
+  }
+  if (edge.includes("n")) {
+    y = Math.min(c.y + c.h - minH, snap(c.y + dy, step));
+    h = c.y + c.h - y;
+  }
+  return { x, y, w, h };
+}
+
+/** Tamanhos prontos do menu do card, em cima do tamanho padrão do tipo. */
+export const SIZES = [
+  { id: "P", name: "Pequeno", factor: 0.8 },
+  { id: "M", name: "Médio", factor: 1 },
+  { id: "G", name: "Grande", factor: 1.4 },
+] as const;
+
+export const sizeOf = (def: Pick<Card, "w" | "h">, factor: number, step: number) => ({
+  w: Math.max(snapUp(MIN_W, step), snap(def.w * factor, step)),
+  h: Math.max(snapUp(MIN_H, step), snap(def.h * factor, step)),
+});
+
 // ---------------------------------------------------------------- câmera
 
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -42,16 +86,16 @@ export function validCamera(v: unknown): v is Camera {
 // ---------------------------------------------------------------- arrumação
 
 /** Arruma os cards em colunas sem sobrepor, dos mais altos para os mais baixos. */
-export function tidy(cards: Pick<Card, "id" | "w" | "h">[], maxWidth: number): Map<string, { x: number; y: number }> {
+export function tidy(cards: Pick<Card, "id" | "w" | "h">[], maxWidth: number, step = 1): Map<string, { x: number; y: number }> {
   const max = Math.max(1100, maxWidth);
   const gap = 30;
   const placed: { x: number; y: number; w: number; h: number }[] = [];
   const out = new Map<string, { x: number; y: number }>();
   for (const c of [...cards].sort((a, b) => b.h - a.h || a.id.localeCompare(b.id))) {
     let best: { x: number; y: number } | null = null;
-    for (const x of [40, ...placed.map((p) => p.x + p.w + gap)]) {
+    for (const x of [40, ...placed.map((p) => snapUp(p.x + p.w + gap, step))]) {
       if (x + c.w > max && x > 40) continue;
-      const y = Math.max(40, ...placed.filter((p) => x < p.x + p.w + gap && x + c.w + gap > p.x).map((p) => p.y + p.h + gap + 30));
+      const y = snapUp(Math.max(40, ...placed.filter((p) => x < p.x + p.w + gap && x + c.w + gap > p.x).map((p) => p.y + p.h + gap + 30)), step);
       if (!best || y < best.y || (y === best.y && x < best.x)) best = { x, y };
     }
     const pos = best ?? { x: 40, y: 40 };

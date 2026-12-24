@@ -7,12 +7,17 @@ import {
   dueInfo,
   fitCamera,
   greeting,
+  GRID,
+  gridStep,
   lastWeek,
   level,
   monthDays,
   mmss,
   parseCats,
   pawDays,
+  resizeRect,
+  sizeOf,
+  snap,
   tidy,
   titleOf,
   toWorld,
@@ -53,6 +58,44 @@ describe("câmera", () => {
     expect(validCamera({ x: 1, y: 2, z: 9 })).toBe(false);
     expect(validCamera({ x: "a", y: 2, z: 1 })).toBe(false);
     expect(validCamera(null)).toBe(false);
+  });
+});
+
+describe("grade", () => {
+  const card = { x: 100, y: 200, w: 300, h: 240 };
+
+  test("o encaixe vem ligado e, desligado, só arredonda", () => {
+    expect(gridStep({})).toBe(GRID);
+    expect(gridStep({ grade: "0" })).toBe(1);
+    expect(snap(-29, GRID)).toBe(-20);
+    expect(snap(33.6, 1)).toBe(34);
+  });
+
+  test("puxar a direita ou o fundo não mexe no canto", () => {
+    expect(resizeRect(card, "se", 47, -33, GRID)).toEqual({ x: 100, y: 200, w: 340, h: 200 });
+    expect(resizeRect(card, "e", 47, 500, 1)).toEqual({ x: 100, y: 200, w: 347, h: 240 });
+  });
+
+  test("puxar a esquerda ou o topo mantém a borda oposta parada", () => {
+    const r = resizeRect(card, "nw", -47, -33, GRID);
+    expect(r).toEqual({ x: 60, y: 160, w: 340, h: 280 });
+    expect([r.x + r.w, r.y + r.h]).toEqual([400, 440]);
+  });
+
+  test("para no tamanho mínimo, ainda na grade", () => {
+    expect(resizeRect(card, "se", -999, -999, GRID)).toEqual({ x: 100, y: 200, w: 180, h: 140 });
+    expect(resizeRect(card, "nw", 999, 999, GRID)).toEqual({ x: 220, y: 300, w: 180, h: 140 });
+  });
+
+  test("tamanhos P, M e G saem do tamanho do tipo", () => {
+    expect(sizeOf({ w: 220, h: 190 }, 1, 1)).toEqual({ w: 220, h: 190 });
+    expect(sizeOf({ w: 220, h: 190 }, 0.8, GRID)).toEqual({ w: 180, h: 160 });
+    expect(sizeOf({ w: 220, h: 190 }, 1.4, GRID)).toEqual({ w: 300, h: 260 });
+  });
+
+  test("alinhar na grade deixa todos os cantos em múltiplos", () => {
+    const cards = Array.from({ length: 9 }, (_, i) => ({ id: "c" + i, w: 205 + i * 17, h: 150 + ((i * 37) % 200) }));
+    for (const p of tidy(cards, 1200, GRID).values()) expect([p.x % GRID, p.y % GRID]).toEqual([0, 0]);
   });
 });
 

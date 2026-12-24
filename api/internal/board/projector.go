@@ -42,6 +42,15 @@ func Project(ctx context.Context, tx *sql.Tx, e events.Event) error {
 		if err := decode(e, &p); err != nil {
 			return err
 		}
+		if p.X != nil && p.Y != nil {
+			c, err := q.GetCard(ctx, id)
+			if err != nil {
+				return err
+			}
+			if err := q.MoveCard(ctx, views.MoveCardParams{X: int64(*p.X), Y: int64(*p.Y), Z: c.Z, R: c.R, Version: v, ID: id}); err != nil {
+				return err
+			}
+		}
 		return q.ResizeCard(ctx, views.ResizeCardParams{W: int64(p.W), H: int64(p.H), Version: v, ID: id})
 	case CardRaised:
 		var p cardRaised
