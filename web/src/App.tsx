@@ -7,6 +7,7 @@ import { Diary } from "./Diario";
 import { COVERS, NotebookForm, Shelf } from "./Estante";
 import { greeting, gridStep, level, parseCats, SIZES, sizeOf, snap, tidy } from "./logic";
 import { pawUrl } from "./pixels";
+import { newCardColor, themeOf } from "./themes";
 import type { CardType } from "./types";
 import { useBoard } from "./useBoard";
 
@@ -83,8 +84,10 @@ export function App() {
     setMenu(null);
     const center = board.current?.center() ?? { x: 400, y: 300 };
     const step = gridStep(state.prefs);
-    const { w, h } = sizeOf(state!.cardTypes.find((t) => t.type === type)!, 1, step);
-    void actions.addCard({ type, w, h, x: snap(center.x - w / 2 + Math.random() * 60 - 30, step), y: snap(center.y - h / 2, step) });
+    const def = state!.cardTypes.find((t) => t.type === type)!;
+    const { w, h } = sizeOf(def, 1, step);
+    const color = newCardColor(themeOf(state!.prefs), def);
+    void actions.addCard({ type, w, h, color, x: snap(center.x - w / 2 + Math.random() * 60 - 30, step), y: snap(center.y - h / 2, step) });
   };
 
   const arrange = async () => {
@@ -131,6 +134,7 @@ export function App() {
           locked={state.locked}
           cats={catsOn}
           grid={gridStep(state.prefs) > 1}
+          theme={themeOf(state.prefs)}
           canUndo={hist.canUndo}
           canRedo={hist.canRedo}
           onToggle={() => setMenu(menu?.kind === "config" ? null : { kind: "config" })}
@@ -144,6 +148,7 @@ export function App() {
           onLock={(next) => void actions.setLocked(next)}
           onCats={(next) => actions.pref("gatos", next ? "1" : "0")}
           onGrid={(next) => actions.pref("grade", next ? "1" : "0")}
+          onTheme={(id) => actions.pref("tema", id)}
         />
       </header>
 

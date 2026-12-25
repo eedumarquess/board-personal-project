@@ -1,0 +1,23 @@
+{
+  "order": 20,
+  "name": "Lousa",
+  "background": "#2f4a3d",
+  "frame": "#9a9fad",
+  "texture": [
+    { "count": 420, "colors": ["#2b4438", "#345143", "#31493d"], "rare": ["#466354", "#587565"], "size": [2, 2], "long": [4, 2] },
+    { "count": 36, "colors": ["rgba(255,255,255,.035)"], "rare": ["rgba(255,255,255,.06)"], "size": [18, 2], "long": [30, 2] }
+  ],
+  "palette": "Fliperama",
+  "cards": {
+    "missoes": "#ffc22e",
+    "prazos": "#ff9f55",
+    "nota": "#fff04d",
+    "estudo": "#96b1ff",
+    "ingles": "#5fe08a",
+    "foco": "#ff8dbe",
+    "agentes": "#4fc8ff",
+    "habitos": "#bfa6ff",
+    "evolucao": "#c2f04a",
+    "tocador": "#3fe0d0"
+  }
+}

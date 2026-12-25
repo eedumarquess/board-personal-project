@@ -1,11 +1,13 @@
 import type { CSSProperties, ReactNode } from "react";
 import { GRID } from "./logic";
 import { GearIcon } from "./pixels";
+import { newCardColor, type Theme, THEMES } from "./themes";
 import type { CardType, CardTypeDef } from "./types";
 
 interface Props {
   open: boolean;
   types: CardTypeDef[];
+  theme: Theme;
   locked: boolean;
   cats: boolean;
   grid: boolean;
@@ -19,6 +21,7 @@ interface Props {
   onLock(next: boolean): void;
   onCats(next: boolean): void;
   onGrid(next: boolean): void;
+  onTheme(id: string): void;
 }
 
 /** Uma opção que liga e desliga, com o estado à vista. */
@@ -57,7 +60,7 @@ export function Config(p: Props) {
             <div className="types">
               {p.types.map((t) => (
                 <button key={t.type} onClick={() => p.onAdd(t.type)}>
-                  <i style={{ "--k": t.color } as CSSProperties} />
+                  <i style={{ "--k": newCardColor(p.theme, t) } as CSSProperties} />
                   {t.name}
                 </button>
               ))}
@@ -78,6 +81,17 @@ export function Config(p: Props) {
                 <small>{p.locked ? "Destrave os cards para alinhar" : "Arruma tudo lado a lado"}</small>
               </span>
             </button>
+          </Section>
+          <Section title="Estilo da página">
+            <div className="temas">
+              {THEMES.map((t) => (
+                <button key={t.id} className={t === p.theme ? "on" : ""} aria-pressed={t === p.theme} onClick={() => p.onTheme(t.id)}>
+                  <i style={{ background: t.background, borderColor: t.frame }} />
+                  {t.name}
+                </button>
+              ))}
+            </div>
+            <small>Os cards novos nascem nas cores do estilo.</small>
           </Section>
           <Section title="Preferências">
             <Switch label="Encaixe na grade" hint={`Cards andam de ${GRID} em ${GRID}`} on={p.grid} onChange={p.onGrid} />

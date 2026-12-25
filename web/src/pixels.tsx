@@ -1,5 +1,6 @@
 // Pixel art: cada caractere do mapa é um pixel da paleta.
 import type { Grid } from "./book";
+import type { Theme } from "./themes";
 
 type Palette = Record<string, string>;
 
@@ -145,19 +146,26 @@ export function gridUrl(cells: Grid): string {
   return cv.toDataURL();
 }
 
-/** Textura de cortiça: grão desenhado uma vez num canvas pequeno e repetido. */
-export function corkTexture(): string {
+/** Textura do fundo do tema: grãos desenhados uma vez num canvas pequeno e repetido. */
+export function pageTexture(theme: Pick<Theme, "background" | "texture">): string {
   const cv = document.createElement("canvas");
   cv.width = cv.height = 128;
   const g = cv.getContext("2d");
   if (!g) return "";
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = "#b9875a";
+  g.fillStyle = theme.background;
   g.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 900; i++) {
-    g.fillStyle = ["#a8764b", "#c4956a", "#ad7b50", "#94623c", "#d2a87b"][Math.floor(rnd() * (i % 9 ? 3 : 5))];
-    g.fillRect(Math.floor(rnd() * 64) * 2, Math.floor(rnd() * 64) * 2, rnd() > 0.7 ? 4 : 2, 2);
+  for (const grain of theme.texture) {
+    const all = [...grain.colors, ...grain.rare];
+    for (let i = 0; i < grain.count; i++) {
+      // um grão em cada nove pode sair nas cores raras
+      g.fillStyle = all[Math.floor(rnd() * (i % 9 ? grain.colors.length : all.length))];
+      const x = Math.floor(rnd() * 64) * 2;
+      const y = Math.floor(rnd() * 64) * 2;
+      const [w, h] = rnd() > 0.7 ? grain.long : grain.size;
+      g.fillRect(x, y, w, h);
+    }
   }
   return `url(${cv.toDataURL()})`;
 }
