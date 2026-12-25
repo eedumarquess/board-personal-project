@@ -62,6 +62,8 @@ button.go { background: var(--green); }
 #view::after { content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none; border: 12px solid var(--wood); box-shadow: inset 0 0 0 4px var(--ink), inset 0 7px 0 4px rgba(27,18,38,.18); }
 #view.panning { cursor: grabbing; }
 .panning #world { will-change: transform; }
+#grade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .16s; background-image: radial-gradient(circle, rgba(27,18,38,.55) 1.4px, transparent 1.8px); }
+#grade.on { opacity: 1; }
 #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: auto; isolation: isolate; }
 
 .card { --line: rgba(27,18,38,.22); position: absolute; display: flex; flex-direction: column; background: var(--c, var(--paper)); box-shadow: 0 -4px var(--ink), 0 4px var(--ink), -4px 0 var(--ink), 4px 0 var(--ink), 9px 11px 0 rgba(27,18,38,.32); transform: rotate(var(--r, 0deg)); transition: box-shadow .22s var(--solta), transform .28s var(--quica); }
@@ -80,6 +82,19 @@ button.go { background: var(--green); }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 8px 14px 14px; touch-action: pan-y; scrollbar-width: thin; }
 .grip { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; background: repeating-linear-gradient(135deg, transparent 0 4px, var(--ink) 4px 6px); clip-path: polygon(100% 0, 100% 100%, 0 100%); opacity: .55; }
 .fixed .grip { display: none; }
+/* alças invisíveis nas bordas e cantos; um pouco para fora do card para não roubar o conteúdo */
+.edge { position: absolute; touch-action: none; }
+.edge.n, .edge.s { left: 8px; right: 8px; height: 12px; cursor: ns-resize; }
+.edge.e, .edge.w { top: 8px; bottom: 8px; width: 12px; cursor: ew-resize; }
+.edge.n { top: -8px; }
+.edge.s { right: 22px; bottom: -8px; }
+.edge.e { right: -8px; bottom: 22px; }
+.edge.w { left: -8px; }
+.edge.ne, .edge.nw, .edge.sw { width: 16px; height: 16px; }
+.edge.ne { top: -8px; right: -8px; cursor: nesw-resize; }
+.edge.nw { top: -8px; left: -8px; cursor: nwse-resize; }
+.edge.sw { bottom: -8px; left: -8px; cursor: nesw-resize; }
+.fixed .edge { display: none; }
 
 /* janelas de jogo: missões, estudo */
 .t-missoes .head, .t-estudo .head { background: var(--night); color: var(--gold); border-bottom: 4px solid var(--ink); }

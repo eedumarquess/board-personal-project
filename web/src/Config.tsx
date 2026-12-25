@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { GRID } from "./logic";
 import { GearIcon } from "./pixels";
 import type { CardType, CardTypeDef } from "./types";
 
@@ -7,6 +8,7 @@ interface Props {
   types: CardTypeDef[];
   locked: boolean;
   cats: boolean;
+  grid: boolean;
   canUndo: boolean;
   canRedo: boolean;
   onToggle(): void;
@@ -16,6 +18,7 @@ interface Props {
   onArrange(): void;
   onLock(next: boolean): void;
   onCats(next: boolean): void;
+  onGrid(next: boolean): void;
 }
 
 /** Uma opção que liga e desliga, com o estado à vista. */
@@ -77,6 +80,7 @@ export function Config(p: Props) {
             </button>
           </Section>
           <Section title="Preferências">
+            <Switch label="Encaixe na grade" hint={`Cards andam de ${GRID} em ${GRID}`} on={p.grid} onChange={p.onGrid} />
             <Switch label="Travar cards" hint="Nada sai do lugar sem querer" on={p.locked} onChange={p.onLock} />
             <Switch label="Gatos" hint="Passeando pelo mural" on={p.cats} onChange={p.onCats} />
           </Section>

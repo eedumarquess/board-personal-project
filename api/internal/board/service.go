@@ -187,12 +187,20 @@ func (s *Service) MoveCard(ctx context.Context, m Meta, id string, version, x, y
 	return s.cardEvent(ctx, m, id, version, CardMoved, cardMoved{X: x, Y: y, Z: z, R: clampTilt(r)})
 }
 
-// ResizeCard grava o tamanho final.
-func (s *Service) ResizeCard(ctx context.Context, m Meta, id string, version, w, h int) (Card, error) {
-	if err := checkGeometry(0, 0, w, h); err != nil {
+// ResizeCard grava o tamanho final. x e y são opcionais e vão juntos: servem
+// para quando o card cresce pela esquerda ou pelo topo.
+func (s *Service) ResizeCard(ctx context.Context, m Meta, id string, version, w, h int, x, y *int) (Card, error) {
+	if (x == nil) != (y == nil) {
+		return Card{}, fmt.Errorf("%w: mande x e y juntos", ErrInvalid)
+	}
+	var px, py int
+	if x != nil {
+		px, py = *x, *y
+	}
+	if err := checkGeometry(px, py, w, h); err != nil {
 		return Card{}, err
 	}
-	return s.cardEvent(ctx, m, id, version, CardResized, cardResized{W: w, H: h})
+	return s.cardEvent(ctx, m, id, version, CardResized, cardResized{W: w, H: h, X: x, Y: y})
 }
 
 // RaiseCard traz o card para a frente.

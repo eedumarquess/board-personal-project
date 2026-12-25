@@ -87,9 +87,12 @@ type cardMoved struct {
 	R float64 `json:"r"`
 }
 
+// X e Y só vêm quando a borda puxada muda o canto do card (esquerda ou topo).
 type cardResized struct {
-	W int `json:"w"`
-	H int `json:"h"`
+	W int  `json:"w"`
+	H int  `json:"h"`
+	X *int `json:"x,omitempty"`
+	Y *int `json:"y,omitempty"`
 }
 
 type cardRaised struct {

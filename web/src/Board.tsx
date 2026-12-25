@@ -1,7 +1,7 @@
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { BODIES } from "./Bodies";
 import { Cats } from "./Cats";
-import { type CatConfig, fitCamera, MIN_H, MIN_W, restTilt, titleOf, toWorld, validCamera, zoomAt } from "./logic";
+import { type CatConfig, type Edge, fitCamera, gridStep, resizeRect, restTilt, snap, titleOf, toWorld, validCamera, zoomAt } from "./logic";
 import { legible } from "./palettes";
 import { corkTexture } from "./pixels";
 import type { BoardState, Camera, Card } from "./types";
@@ -10,6 +10,9 @@ import type { BoardActions, Spark } from "./useBoard";
 // texto de alerta e de feito dentro do card, escurecidos conforme a cor dele
 const RED = "#c92f45"; // o --red do styles.css
 const GREEN = "#2f7d45";
+
+// alças de redimensionar; o canto de baixo à direita é o .grip, que fica à vista
+const EDGES: Edge[] = ["n", "s", "e", "w", "ne", "nw", "sw"];
 
 export interface BoardHandle {
   /** Centro da tela em coordenadas do mural. */
@@ -34,7 +37,7 @@ interface Props {
 type Drag =
   | { kind: "pan"; sx: number; sy: number }
   | { kind: "pinch"; d: number }
-  | { kind: "move" | "size"; card: Card; el: HTMLElement; px: number; py: number; last: number; tilt: number; moved: boolean; x: number; y: number; w: number; h: number };
+  | { kind: "move" | "size"; edge: Edge; card: Card; el: HTMLElement; px: number; py: number; last: number; tilt: number; moved: boolean; x: number; y: number; w: number; h: number };
 
 function loadCamera(saved: string | undefined): Camera | null {
   try {
@@ -49,6 +52,7 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
   const view = useRef<HTMLElement>(null);
   const world = useRef<HTMLDivElement>(null);
   const texture = useRef<HTMLDivElement>(null);
+  const dots = useRef<HTMLDivElement>(null);
   const goal = useRef<Camera | null>(null); // para onde a câmera está deslizando
   const gliding = useRef(0);
   // a câmera fica no banco; tela estreita guarda a sua, para o celular não herdar o zoom do PC
@@ -66,6 +70,18 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  /** Os pontos da grade só aparecem enquanto um card está na mão. */
+  const showGrid = (on: boolean) => {
+    const el = dots.current;
+    const step = gridStep(stateRef.current.prefs);
+    if (!el) return;
+    el.classList.toggle("on", on && step > 1);
+    if (!on) return;
+    const { x, y, z } = cam.current;
+    el.style.backgroundSize = `${step * z}px ${step * z}px`;
+    el.style.backgroundPosition = `${x - (step * z) / 2}px ${y - (step * z) / 2}px`;
+  };
 
   const apply = useCallback((c: Camera) => {
     cam.current = c;
@@ -181,12 +197,13 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
       const card = stateRef.current.cards.find((c) => c.id === cardEl.dataset.id);
       if (!card) return;
       actions.raise(card.id);
-      const grip = !!t.closest(".grip");
+      const grip = t.closest<HTMLElement>("[data-edge]");
       const head = !!t.closest(".head") && !t.closest("button");
       if ((!grip && !head) || card.pinned || stateRef.current.locked) return; // clique normal no conteúdo
       const p = local(e);
       const w = toWorld(cam.current, p.x, p.y);
-      drag.current = { kind: grip ? "size" : "move", card, el: cardEl, px: w.x, py: w.y, last: w.x, tilt: 0, moved: false, x: card.x, y: card.y, w: card.w, h: card.h };
+      const edge = (grip?.dataset.edge ?? "se") as Edge;
+      drag.current = { kind: grip ? "size" : "move", edge, card, el: cardEl, px: w.x, py: w.y, last: w.x, tilt: 0, moved: false, x: card.x, y: card.y, w: card.w, h: card.h };
       if (!grip) cardEl.classList.add("drag");
     } else if (pointers.current.size === 2) {
       const [a, b] = [...pointers.current.values()];
@@ -217,18 +234,21 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
     }
     const p = local(e);
     const w = toWorld(cam.current, p.x, p.y);
+    if (!d.moved) showGrid(true);
     d.moved = true;
     setTip(false);
+    const step = gridStep(stateRef.current.prefs);
     if (d.kind === "move") {
-      d.x = Math.round(d.card.x + w.x - d.px);
-      d.y = Math.round(d.card.y + w.y - d.py);
+      d.x = snap(d.card.x + w.x - d.px, step);
+      d.y = snap(d.card.y + w.y - d.py, step);
       d.el.style.translate = `${d.x - d.card.x}px ${d.y - d.card.y}px`;
       d.tilt = Math.max(-9, Math.min(9, d.tilt * 0.8 + (w.x - d.last) * 0.5));
       d.last = w.x;
       if (!calm) d.el.style.setProperty("--tilt", `${d.tilt}deg`);
     } else {
-      d.w = Math.max(MIN_W, Math.round(d.card.w + w.x - d.px));
-      d.h = Math.max(MIN_H, Math.round(d.card.h + w.y - d.py));
+      Object.assign(d, resizeRect(d.card, d.edge, w.x - d.px, w.y - d.py, step));
+      d.el.style.left = `${d.x}px`;
+      d.el.style.top = `${d.y}px`;
       d.el.style.width = `${d.w}px`;
       d.el.style.height = `${d.h}px`;
     }
@@ -244,17 +264,26 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
     d.el.classList.remove("drag");
     d.el.style.removeProperty("--tilt");
     d.el.style.translate = "";
+    showGrid(false);
     if (!d.moved) return;
     const c = d.card;
+    const shifted = d.x !== c.x || d.y !== c.y;
+    // com encaixe, um arrasto curto pode terminar onde começou: não há o que gravar
+    if (!shifted && d.w === c.w && d.h === c.h) return;
     if (d.kind === "move") void actions.setGeometry(c.id, { x: d.x, y: d.y, r: restTilt(Math.random()) }, { x: c.x, y: c.y, r: c.r });
+    else if (shifted) void actions.setGeometry(c.id, { x: d.x, y: d.y, w: d.w, h: d.h }, { x: c.x, y: c.y, w: c.w, h: c.h });
     else void actions.setGeometry(c.id, { w: d.w, h: d.h }, { w: c.w, h: c.h });
   };
 
   const onHeadKey = (c: Card) => (e: KeyboardEvent<HTMLElement>) => {
-    const step = ({ ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] } as Record<string, number[]>)[e.key];
+    const step = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[e.key];
     if (!step || e.target !== e.currentTarget || c.pinned || state.locked) return;
     e.preventDefault();
-    void actions.setGeometry(c.id, { x: c.x + step[0], y: c.y + step[1], r: c.r }, { x: c.x, y: c.y, r: c.r });
+    // na grade a seta anda uma casa; fora dela, 10
+    const grid = gridStep(state.prefs);
+    const by = grid > 1 ? grid : 10;
+    const to = { x: snap(c.x + step[0] * by, grid), y: snap(c.y + step[1] * by, grid), r: c.r };
+    void actions.setGeometry(c.id, to, { x: c.x, y: c.y, r: c.r });
   };
 
   return (
@@ -267,6 +296,7 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
       onPointerCancel={endDrag}
     >
       <div id="cortica" ref={texture} style={{ backgroundImage: cork }} />
+      <div id="grade" ref={dots} />
       <div id="world" ref={world}>
         {state.cards.map((c) => {
           const Body = BODIES[c.type];
@@ -284,7 +314,10 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
               <div className="body">
                 <Body card={c} state={state} actions={actions} />
               </div>
-              <i className="grip" />
+              {EDGES.map((edge) => (
+                <i key={edge} className={`edge ${edge}`} data-edge={edge} />
+              ))}
+              <i className="grip" data-edge="se" />
             </section>
           );
         })}

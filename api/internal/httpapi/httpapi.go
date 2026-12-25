@@ -70,8 +70,8 @@ func (a *api) state(w http.ResponseWriter, r *http.Request) {
 
 type cardReq struct {
 	Version int             `json:"version"`
-	X       int             `json:"x"`
-	Y       int             `json:"y"`
+	X       *int            `json:"x"`
+	Y       *int            `json:"y"`
 	Z       int             `json:"z"`
 	W       int             `json:"w"`
 	H       int             `json:"h"`
@@ -80,6 +80,13 @@ type cardReq struct {
 	Color   string          `json:"color"`
 	Pinned  bool            `json:"pinned"`
 	Content json.RawMessage `json:"content"`
+}
+
+func valueOf(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
 }
 
 func (a *api) createCard(w http.ResponseWriter, r *http.Request) {
@@ -107,9 +114,9 @@ func (a *api) cardAction(w http.ResponseWriter, r *http.Request) {
 	)
 	switch r.PathValue("acao") {
 	case "mover":
-		c, err = a.svc.MoveCard(ctx, m, id, in.Version, in.X, in.Y, in.Z, in.R)
+		c, err = a.svc.MoveCard(ctx, m, id, in.Version, valueOf(in.X), valueOf(in.Y), in.Z, in.R)
 	case "redimensionar":
-		c, err = a.svc.ResizeCard(ctx, m, id, in.Version, in.W, in.H)
+		c, err = a.svc.ResizeCard(ctx, m, id, in.Version, in.W, in.H, in.X, in.Y)
 	case "elevar":
 		c, err = a.svc.RaiseCard(ctx, m, id, in.Version)
 	case "renomear":

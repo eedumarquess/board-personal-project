@@ -132,10 +132,16 @@ func TestFluxoDoCard(t *testing.T) {
 		t.Errorf("atual: %+v", conflito.Atual)
 	}
 
-	if r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/apagar", `{"version":2}`); r.Code != http.StatusNoContent {
+	r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/redimensionar", `{"version":2,"x":20,"y":40,"w":300,"h":300}`)
+	r.json(t, &c)
+	if c.X != 20 || c.Y != 40 || c.W != 300 || c.Version != 3 {
+		t.Fatalf("redimensionar pelo canto: %d %s", r.Code, r.Body)
+	}
+
+	if r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/apagar", `{"version":3}`); r.Code != http.StatusNoContent {
 		t.Fatalf("apagar: %d %s", r.Code, r.Body)
 	}
-	if r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/restaurar", `{"version":3}`); r.Code != http.StatusOK {
+	if r = pedir(h, http.MethodPost, "/api/cards/"+c.ID+"/restaurar", `{"version":4}`); r.Code != http.StatusOK {
 		t.Fatalf("restaurar: %d %s", r.Code, r.Body)
 	}
 }

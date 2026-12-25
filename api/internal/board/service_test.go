@@ -87,7 +87,7 @@ func TestCardGestos(t *testing.T) {
 	if c.X != 300 || c.Y != 400 || c.R != 6 || c.Version != 2 {
 		t.Errorf("mover: %+v (inclinação limitada a 6)", c)
 	}
-	c = must(s.ResizeCard(ctx, eu, c.ID, c.Version, 250, 260))
+	c = must(s.ResizeCard(ctx, eu, c.ID, c.Version, 250, 260, nil, nil))
 	c = must(s.RenameCard(ctx, eu, c.ID, c.Version, "  Lembrete  "))
 	c = must(s.RecolorCard(ctx, eu, c.ID, c.Version, "#CFE8FF"))
 	c = must(s.PinCard(ctx, eu, c.ID, c.Version, true))
@@ -116,6 +116,24 @@ func TestCardGestos(t *testing.T) {
 	}
 	if _, err := s.RestoreCard(ctx, eu, c.ID, 9); !errors.Is(err, ErrTransition) {
 		t.Errorf("restaurar card que não está apagado: %v", err)
+	}
+}
+
+func TestRedimensionarPelaEsquerdaMoveOCanto(t *testing.T) {
+	s := novoServico(t)
+	ctx := t.Context()
+	c := must(s.CreateCard(ctx, eu, NewCard{Type: "nota", X: 100, Y: 200, R: 1}))
+	x, y := 40, 160
+	c = must(s.ResizeCard(ctx, eu, c.ID, c.Version, 280, 240, &x, &y))
+	if c.X != 40 || c.Y != 160 || c.W != 280 || c.H != 240 || c.R != 1 || c.Version != 2 {
+		t.Errorf("um evento só muda posição e tamanho: %+v", c)
+	}
+	c = must(s.ResizeCard(ctx, eu, c.ID, c.Version, 300, 240, nil, nil))
+	if c.X != 40 || c.Y != 160 || c.W != 300 {
+		t.Errorf("sem x e y o canto fica onde está: %+v", c)
+	}
+	if _, err := s.ResizeCard(ctx, eu, c.ID, c.Version, 300, 240, &x, nil); !errors.Is(err, ErrInvalid) {
+		t.Errorf("x sem y: %v", err)
 	}
 }
 
