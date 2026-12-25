@@ -15,6 +15,7 @@
 - **Card:** objeto no quadro, com tipo, posição, tamanho, ordem, cor, travamento e conteúdo.
 - **Tipo de card:** o que um card é (Post-it, Prazos...), com nome, tamanho, cor e conteúdo inicial, descrito em um JSON.
 - **Paleta:** conjunto de cores de card com nome (Clássica, Quintal, Fliperama). O card guarda só a cor, não a paleta.
+- **Estilo de página (tema):** fundo, moldura e cores com que os cards novos nascem, descrito em um JSON.
 - **Tocador:** card que toca as playlists do Spotify do Eduardo, no navegador ou controlando outro aparelho (ADR 0017). Com música, um dos gatos sobe nele e dança.
 - **Quadro:** o mural livre onde os cards ficam.
 - **Grade:** malha de 20 em 20 do quadro. Com o *encaixe* ligado, mover e redimensionar um card para nos pontos dela.

@@ -52,17 +52,21 @@ button.go { background: var(--green); }
 .config-panel .types button { display: flex; align-items: center; gap: 8px; text-align: left; }
 .config-panel .types i { flex: none; width: 14px; height: 14px; background: var(--k); box-shadow: 0 0 0 2px var(--ink); }
 .config-panel .opt { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; padding-block: 5px; }
+.config-panel .temas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.config-panel .temas button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px 3px; }
+.config-panel .temas button.on { background: var(--gold); }
+.temas i { width: 100%; height: 34px; border: 5px solid; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink); }
 .switch { flex: none; position: relative; width: 36px; height: 18px; background: #cfc6ae; box-shadow: 0 0 0 2px var(--ink); }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; background: var(--ink); transition: left .16s var(--solta); }
 [aria-checked="true"] > .switch { background: var(--green); }
 [aria-checked="true"] > .switch::after { left: 21px; }
 
 #view { flex: 1; min-height: 0; position: relative; overflow: hidden; touch-action: none; cursor: grab; background-color: var(--cork); }
-#cortica { position: absolute; inset: 0 -512px -512px 0; image-rendering: pixelated; will-change: transform; }
+#fundo { position: absolute; inset: 0 -512px -512px 0; image-rendering: pixelated; will-change: transform; }
 #view::after { content: ""; position: absolute; inset: 0; z-index: 20; pointer-events: none; border: 12px solid var(--wood); box-shadow: inset 0 0 0 4px var(--ink), inset 0 7px 0 4px rgba(27,18,38,.18); }
 #view.panning { cursor: grabbing; }
 .panning #world { will-change: transform; }
-#grade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .16s; background-image: radial-gradient(circle, rgba(27,18,38,.55) 1.4px, transparent 1.8px); }
+#grade { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .16s; background-image: radial-gradient(circle, var(--pontos) 1.4px, transparent 1.8px); }
 #grade.on { opacity: 1; }
 #world { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: auto; isolation: isolate; }
 

@@ -3,7 +3,8 @@ import { BODIES } from "./Bodies";
 import { Cats } from "./Cats";
 import { type CatConfig, type Edge, fitCamera, gridStep, resizeRect, restTilt, snap, titleOf, toWorld, validCamera, zoomAt } from "./logic";
 import { legible } from "./palettes";
-import { corkTexture } from "./pixels";
+import { pageTexture } from "./pixels";
+import { dotColor, themeOf } from "./themes";
 import type { BoardState, Camera, Card } from "./types";
 import type { BoardActions, Spark } from "./useBoard";
 
@@ -65,7 +66,8 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const stateRef = useRef(state);
   const [tip, setTip] = useState(true);
-  const cork = useMemo(corkTexture, []);
+  const theme = themeOf(state.prefs);
+  const texturing = useMemo(() => pageTexture(theme), [theme]);
 
   useEffect(() => {
     stateRef.current = state;
@@ -290,12 +292,13 @@ export function Board({ state, actions, popId, sparks, cats, calm, onCardMenu, o
     <main
       id="view"
       ref={view}
+      style={{ "--cork": theme.background, "--wood": theme.frame, "--pontos": dotColor(theme.background) } as CSSProperties}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <div id="cortica" ref={texture} style={{ backgroundImage: cork }} />
+      <div id="fundo" ref={texture} style={{ backgroundImage: texturing }} />
       <div id="grade" ref={dots} />
       <div id="world" ref={world}>
         {state.cards.map((c) => {

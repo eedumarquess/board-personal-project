@@ -1,0 +1,11 @@
+{
+  "order": 10,
+  "name": "Cortiça",
+  "background": "#b9875a",
+  "frame": "#8a5a33",
+  "texture": [
+    { "count": 900, "colors": ["#a8764b", "#c4956a", "#ad7b50"], "rare": ["#94623c", "#d2a87b"], "size": [2, 2], "long": [4, 2] }
+  ],
+  "palette": "Clássica",
+  "cards": {}
+}

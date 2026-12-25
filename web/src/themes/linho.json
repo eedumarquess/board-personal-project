@@ -1,0 +1,23 @@
+{
+  "order": 30,
+  "name": "Linho",
+  "background": "#cdbd9c",
+  "frame": "#6f7a5c",
+  "texture": [
+    { "count": 520, "colors": ["#c5b492", "#d3c4a5", "#c9b896"], "rare": ["#b8a783", "#ddd0b3"], "size": [6, 2], "long": [12, 2] },
+    { "count": 520, "colors": ["#c5b492", "#d3c4a5", "#c9b896"], "rare": ["#b8a783", "#ddd0b3"], "size": [2, 6], "long": [2, 12] }
+  ],
+  "palette": "Quintal",
+  "cards": {
+    "missoes": "#f0e4c9",
+    "prazos": "#f0e4c9",
+    "nota": "#ead59c",
+    "estudo": "#f0e4c9",
+    "ingles": "#a8c088",
+    "foco": "#e3b3a4",
+    "agentes": "#a5c3c4",
+    "habitos": "#c7b0c5",
+    "evolucao": "#c2c487",
+    "tocador": "#a4c7ae"
+  }
+}
